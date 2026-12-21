@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, buscarTarefaAuvo } from '../../services/api';
+import { Paginacao } from '../../components/ui/Paginacao';
+import { api, buscarTarefaAuvo, buscarTodasPaginas } from '../../services/api';
 import { formatarData } from '../../utils/format';
 import { formatarVinculoDestino, listarSetores, registrarSetor } from '../../utils/alocacao';
 import type { ItemCatalogo, PaginatedResponse, Reserva } from '../../types/estoque';
@@ -15,19 +16,25 @@ export function ReservasView() {
   const [observacao, setObservacao] = useState('');
   const [buscandoAuvo, setBuscandoAuvo] = useState(false);
   const [avisoAuvo, setAvisoAuvo] = useState('');
+  const [auvoDemo, setAuvoDemo] = useState(false);
+  const [pagina, setPagina] = useState(1);
   const [erro, setErro] = useState('');
 
   const { data: catalogo } = useQuery({
     queryKey: ['catalogo-simples'],
-    queryFn: async () => (await api.get<PaginatedResponse<ItemCatalogo>>('/catalogo?per_page=100')).data.data,
+    queryFn: () => buscarTodasPaginas<ItemCatalogo>('/catalogo'),
   });
 
-  const { data: reservas } = useQuery({
-    queryKey: ['reservas'],
+  const { data: respostaReservas } = useQuery({
+    queryKey: ['reservas', pagina],
     queryFn: async () =>
-      (await api.get<PaginatedResponse<Reserva>>('/reservas', { params: { status: 'reservado', per_page: 50 } })).data
-        .data,
+      (
+        await api.get<PaginatedResponse<Reserva>>('/reservas', {
+          params: { status: 'reservado', per_page: 50, page: pagina },
+        })
+      ).data,
   });
+  const reservas = respostaReservas?.data;
 
   const buscarNoAuvo = async () => {
     setErro('');
@@ -39,7 +46,12 @@ export function ReservasView() {
       if (tarefa.orientacao) {
         setObservacao(tarefa.orientacao);
       }
-      setAvisoAuvo(`Tarefa #${tarefa.task_id} importada.`);
+      setAuvoDemo(!!tarefa.modo_demo);
+      setAvisoAuvo(
+        tarefa.modo_demo
+          ? 'Modo demonstração: dados fictícios, o Auvo não está configurado.'
+          : `Tarefa #${tarefa.task_id} importada.`,
+      );
     } catch (err: any) {
       setErro(err?.response?.data?.message || err?.message || 'Tarefa não encontrada.');
     } finally {
@@ -48,8 +60,8 @@ export function ReservasView() {
   };
 
   const criarReserva = useMutation({
-    mutationFn: async (e: React.FormEvent) => {
-      e.preventDefault();
+    mutationKey: ['criar-reserva'],
+    mutationFn: async () => {
       const solicitanteFormatado = formatarVinculoDestino(setor, pessoa);
       if (!solicitanteFormatado) {
         throw new Error('Informe ao menos o Setor (ou a Pessoa).');
@@ -99,7 +111,11 @@ export function ReservasView() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form
-          onSubmit={(e) => criarReserva.mutate(e)}
+          onSubmit={(e) => {
+            e.preventDefault();
+            // isMutating é síncrono: barra o clique duplo antes de o botão ser desabilitado.
+            if (qc.isMutating({ mutationKey: ['criar-reserva'] }) === 0) criarReserva.mutate();
+          }}
           className="lg:col-span-5 bg-[#0e1218] p-6 border border-[#1f2633] space-y-4 h-fit"
         >
           <h2 className="text-lg font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">
@@ -127,7 +143,7 @@ export function ReservasView() {
                 {buscandoAuvo ? '...' : 'Buscar'}
               </button>
             </div>
-            {avisoAuvo && <p className="text-xs text-[#34d399]">{avisoAuvo}</p>}
+            {avisoAuvo && <p className={`text-xs ${auvoDemo ? 'text-[#e5a93c]' : 'text-[#34d399]'}`}>{avisoAuvo}</p>}
           </div>
 
           <div>
@@ -223,9 +239,10 @@ export function ReservasView() {
 
           <button
             type="submit"
-            className="w-full py-2.5 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors"
+            disabled={criarReserva.isPending}
+            className="w-full py-2.5 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors disabled:opacity-50"
           >
-            Reservar
+            {criarReserva.isPending ? 'Reservando...' : 'Reservar'}
           </button>
         </form>
 
@@ -233,7 +250,7 @@ export function ReservasView() {
         <div className="lg:col-span-7 bg-[#0e1218] border border-[#1f2633] flex flex-col">
           <div className="px-5 py-4 border-b border-[#1f2633] flex items-center justify-between">
             <h2 className="text-base font-bold text-[#f1ede4]">Aguardando Retirada</h2>
-            <span className="text-xs text-[#949ba6]">{reservas?.length ?? 0}</span>
+            <span className="text-xs text-[#949ba6]">{respostaReservas?.meta.total ?? 0}</span>
           </div>
 
           <div className="divide-y divide-[#1f2633]">
@@ -280,6 +297,7 @@ export function ReservasView() {
               ))
             )}
           </div>
+          <Paginacao meta={respostaReservas?.meta} onMudar={setPagina} />
         </div>
       </div>
     </div>

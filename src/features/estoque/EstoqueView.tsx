@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, buscarTarefaAuvo } from '../../services/api';
+import { Paginacao } from '../../components/ui/Paginacao';
+import { api, buscarTarefaAuvo, buscarTodasPaginas } from '../../services/api';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { formatarVinculoDestino, listarSetores, registrarSetor } from '../../utils/alocacao';
-import type { Categoria, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
+import type { Categoria, ItemCatalogo, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
 
 export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [categoriaId, setCategoriaId] = useState('');
   const [status, setStatus] = useState('');
+  const [pagina, setPagina] = useState(1);
 
   const [itemAcao, setItemAcao] = useState<{
     unidade: UnidadeEstoque;
@@ -23,6 +25,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
   const [pessoaDestino, setPessoaDestino] = useState('');
   const [justificativa, setJustificativa] = useState('');
   const [msgErro, setMsgErro] = useState('');
+  const [auvoDemo, setAuvoDemo] = useState(false);
 
   const [modalNovoItem, setModalNovoItem] = useState(false);
   const [itemEditando, setItemEditando] = useState<UnidadeEstoque | null>(null);
@@ -33,6 +36,9 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
   const [erroNovoItem, setErroNovoItem] = useState('');
   const [criandoCategoria, setCriandoCategoria] = useState(false);
   const [nomeNovaCategoria, setNomeNovaCategoria] = useState('');
+  const [confirmandoInativar, setConfirmandoInativar] = useState(false);
+  const [modalInativos, setModalInativos] = useState(false);
+  const [erroInativos, setErroInativos] = useState('');
 
   const abrirModalMovimento = (unidade: UnidadeEstoque, tipo: 'entrada' | 'saida') => {
     setItemAcao({ unidade, tipo });
@@ -43,6 +49,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
     setPessoaDestino('');
     setJustificativa('');
     setMsgErro('');
+    setAuvoDemo(false);
   };
 
   const abrirModalItem = (unidade: UnidadeEstoque | null) => {
@@ -54,6 +61,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
     setErroNovoItem('');
     setCriandoCategoria(false);
     setNomeNovaCategoria('');
+    setConfirmandoInativar(false);
     setModalNovoItem(true);
   };
 
@@ -82,7 +90,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
   });
 
   const { data: estoque, isLoading } = useQuery({
-    queryKey: ['estoque', search, categoriaId, status],
+    queryKey: ['estoque', search, categoriaId, status, pagina],
     queryFn: async () =>
       (
         await api.get<PaginatedResponse<UnidadeEstoque>>('/estoque', {
@@ -91,6 +99,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
             categoria_id: categoriaId || undefined,
             status: status || undefined,
             per_page: 50,
+            page: pagina,
           },
         })
       ).data,
@@ -102,6 +111,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
     setMsgErro('');
     try {
       const tarefa = await buscarTarefaAuvo(taskIdAuvo);
+      setAuvoDemo(!!tarefa.modo_demo);
       setPessoaDestino(tarefa.solicitante);
       if (tarefa.orientacao) {
         setJustificativa(tarefa.orientacao);
@@ -114,6 +124,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
   };
 
   const mutacaoMovimento = useMutation({
+    mutationKey: ['movimento-estoque'],
     mutationFn: async () => {
       if (!itemAcao) return;
       const item_id = itemAcao.unidade.item.id;
@@ -158,8 +169,8 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
   });
 
   const criarItem = useMutation({
-    mutationFn: async (e: React.FormEvent) => {
-      e.preventDefault();
+    mutationKey: ['salvar-item'],
+    mutationFn: async () => {
       const payload = {
         nome: novoNome,
         numero_serie: novoNumeroSerie || null,
@@ -199,8 +210,29 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       setModalNovoItem(false);
     },
     onError: (err: any) => {
+      setConfirmandoInativar(false);
       setErroNovoItem(err?.response?.data?.message || 'Erro ao inativar item.');
     },
+  });
+
+  const { data: inativos, isLoading: carregandoInativos } = useQuery({
+    queryKey: ['catalogo-inativos'],
+    enabled: modalInativos,
+    staleTime: 0,
+    queryFn: () => buscarTodasPaginas<ItemCatalogo>('/catalogo?apenas_inativos=1'),
+  });
+
+  const restaurarItem = useMutation({
+    mutationFn: async (id: number) => {
+      await api.post(`/catalogo/${id}/restaurar`);
+    },
+    onSuccess: () => {
+      for (const key of ['catalogo-inativos', 'catalogo-simples', 'estoque', 'dashboard']) {
+        qc.invalidateQueries({ queryKey: [key] });
+      }
+      setErroInativos('');
+    },
+    onError: (err: any) => setErroInativos(err?.response?.data?.message || 'Erro ao restaurar item.'),
   });
 
   return (
@@ -209,13 +241,25 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
         <h1 className="text-3xl font-bold text-[#f1ede4]">Estoque e Itens</h1>
 
         {podeGerir && (
-          <button
-            type="button"
-            onClick={() => abrirModalItem(null)}
-            className="px-4 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors"
-          >
-            + Novo Item
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setErroInativos('');
+                setModalInativos(true);
+              }}
+              className="px-4 py-2 border border-[#2d3748] hover:border-[#d4a359] text-[#949ba6] hover:text-[#d4a359] text-xs cursor-pointer transition-colors"
+            >
+              Itens inativos
+            </button>
+            <button
+              type="button"
+              onClick={() => abrirModalItem(null)}
+              className="px-4 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors"
+            >
+              + Novo Item
+            </button>
+          </div>
         )}
       </div>
 
@@ -227,7 +271,10 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
             aria-label="Buscar item"
             placeholder="Buscar item ou nº de série (ex: 2136)..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPagina(1);
+            }}
             className="w-full border border-[#2d3748] bg-[#090b0f] px-3.5 py-2 text-sm text-[#f1ede4] placeholder:text-[#5e6673] focus:outline-none focus:border-[#d4a359]"
           />
         </div>
@@ -236,7 +283,10 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
           <select
             aria-label="Categoria"
             value={categoriaId}
-            onChange={(e) => setCategoriaId(e.target.value)}
+            onChange={(e) => {
+              setCategoriaId(e.target.value);
+              setPagina(1);
+            }}
             className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
           >
             <option value="">Todas as categorias</option>
@@ -252,7 +302,10 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
           <select
             aria-label="Status"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPagina(1);
+            }}
             className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
           >
             <option value="">Todos os status</option>
@@ -342,6 +395,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
             )}
           </tbody>
         </table>
+        <Paginacao meta={estoque?.meta} onMudar={setPagina} />
       </div>
 
       {/* Modal Entrada / Saída */}
@@ -382,6 +436,11 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
                     {buscandoAuvo ? '...' : 'Buscar'}
                   </button>
                 </div>
+                {auvoDemo && (
+                  <p className="text-xs text-[#e5a93c]">
+                    Modo demonstração: dados fictícios, o Auvo não está configurado.
+                  </p>
+                )}
               </div>
             )}
 
@@ -495,7 +554,10 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
               </button>
               <button
                 type="button"
-                onClick={() => mutacaoMovimento.mutate()}
+                onClick={() => {
+                  // isMutating é síncrono: barra o clique duplo antes de o botão ser desabilitado.
+                  if (qc.isMutating({ mutationKey: ['movimento-estoque'] }) === 0) mutacaoMovimento.mutate();
+                }}
                 disabled={mutacaoMovimento.isPending}
                 className="px-5 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer"
               >
@@ -510,7 +572,10 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       {modalNovoItem && (
         <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <form
-            onSubmit={(e) => criarItem.mutate(e)}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (qc.isMutating({ mutationKey: ['salvar-item'] }) === 0) criarItem.mutate();
+            }}
             className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4"
           >
             <h3 className="text-xl font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">
@@ -609,15 +674,26 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
               </div>
             )}
 
+            {itemEditando && confirmandoInativar && (
+              <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
+                {itemEditando.saldo_fisico > 0
+                  ? `Este item ainda tem ${itemEditando.saldo_fisico} em estoque e deixará de aparecer nas listas. `
+                  : 'O item deixará de aparecer nas listas. '}
+                Você pode restaurá-lo em “Itens inativos”.
+              </div>
+            )}
+
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#1f2633]">
               {itemEditando ? (
                 <button
                   type="button"
                   disabled={inativarItem.isPending}
-                  onClick={() => inativarItem.mutate(itemEditando.item.id)}
+                  onClick={() =>
+                    confirmandoInativar ? inativarItem.mutate(itemEditando.item.id) : setConfirmandoInativar(true)
+                  }
                   className="px-3 py-2 border border-[#f87171]/40 bg-[#f87171]/10 hover:bg-[#f87171] hover:text-[#090b0f] text-xs font-semibold text-[#f87171] cursor-pointer disabled:opacity-50"
                 >
-                  Inativar item
+                  {confirmandoInativar ? 'Confirmar inativação' : 'Inativar item'}
                 </button>
               ) : (
                 <span />
@@ -644,6 +720,58 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
               </div>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Modal Itens Inativos */}
+      {modalInativos && podeGerir && (
+        <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#0e1218] max-w-md w-full max-h-[80vh] flex flex-col p-6 border border-[#2d3748] space-y-4">
+            <h3 className="text-xl font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">Itens inativos</h3>
+
+            {erroInativos && (
+              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
+                {erroInativos}
+              </div>
+            )}
+
+            <div className="divide-y divide-[#1f2633] overflow-y-auto">
+              {carregandoInativos ? (
+                <p className="py-6 text-center text-xs text-[#5e6673]">Carregando...</p>
+              ) : !inativos?.length ? (
+                <p className="py-6 text-center text-xs text-[#5e6673]">Nenhum item inativo.</p>
+              ) : (
+                inativos.map((i) => (
+                  <div key={i.id} className="py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#f1ede4] truncate">{i.nome}</p>
+                      <p className="text-xs text-[#949ba6]">
+                        {i.categoria?.nome} • {i.saldo_fisico ?? 0} em estoque
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={restaurarItem.isPending}
+                      onClick={() => restaurarItem.mutate(i.id)}
+                      className="px-3 py-1.5 border border-[#34d399]/40 bg-[#34d399]/10 text-[#34d399] text-xs font-semibold cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                      Restaurar
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-[#1f2633]">
+              <button
+                type="button"
+                onClick={() => setModalInativos(false)}
+                className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

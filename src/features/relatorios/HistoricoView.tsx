@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../services/api';
+import { Paginacao } from '../../components/ui/Paginacao';
+import { api, buscarTodasPaginas } from '../../services/api';
 import { formatarData, TIPO_LABEL } from '../../utils/format';
 import {
   exportarPlanilhaFechamentoMensal,
@@ -66,8 +67,13 @@ export function HistoricoView({
 }) {
   const qc = useQueryClient();
   const [tipo, setTipo] = useState('');
+  const [pagina, setPagina] = useState(1);
   const [buscaDestino, setBuscaDestino] = useState('');
-  const [mesFechamento, setMesFechamento] = useState(() => new Date().toISOString().slice(0, 7));
+  const [mesFechamento, setMesFechamento] = useState(() => {
+    // Mês local: toISOString() usa UTC e viraria o mês à noite, no último dia.
+    const hoje = new Date();
+    return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+  });
   const [estornandoId, setEstornandoId] = useState<number | null>(null);
   const [justificativaEstorno, setJustificativaEstorno] = useState('');
   const [erro, setErro] = useState('');
@@ -88,25 +94,21 @@ export function HistoricoView({
   const [unidadeAvulsa, setUnidadeAvulsa] = useState('un');
   const [prioridadeAvulsa, setPrioridadeAvulsa] = useState<'critico' | 'alerta' | 'regular'>('alerta');
 
-  const { data } = useQuery({
-    queryKey: ['movimentacoes', tipo],
+  const { data: resposta } = useQuery({
+    queryKey: ['movimentacoes', tipo, pagina],
     queryFn: async () =>
       (
         await api.get<PaginatedResponse<Movimentacao>>('/movimentacoes', {
-          params: { tipo: tipo || undefined, per_page: 50 },
+          params: { tipo: tipo || undefined, per_page: 50, page: pagina },
         })
-      ).data.data,
+      ).data,
   });
+  const data = resposta?.data;
 
   const { data: estoqueCatalogo } = useQuery({
     queryKey: ['estoque-lista-compras'],
     enabled: modalLista && ehAdmin,
-    queryFn: async () =>
-      (
-        await api.get<PaginatedResponse<UnidadeEstoque>>('/estoque', {
-          params: { per_page: 200 },
-        })
-      ).data.data,
+    queryFn: () => buscarTodasPaginas<UnidadeEstoque>('/estoque'),
   });
 
   const { data: categorias } = useQuery({
@@ -404,7 +406,10 @@ export function HistoricoView({
           <select
             aria-label="Filtrar por tipo"
             value={tipo}
-            onChange={(e) => setTipo(e.target.value)}
+            onChange={(e) => {
+              setTipo(e.target.value);
+              setPagina(1);
+            }}
             className="border border-[#2d3748] bg-[#0e1218] px-3.5 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
           >
             <option value="">Todos</option>
@@ -549,6 +554,12 @@ export function HistoricoView({
             })}
           </tbody>
         </table>
+        {buscaDestino.trim() !== '' && (resposta?.meta.last_page ?? 1) > 1 && (
+          <p className="px-4 py-2 text-xs text-[#e5a93c]">
+            O filtro de texto procura apenas na página atual.
+          </p>
+        )}
+        <Paginacao meta={resposta?.meta} onMudar={setPagina} />
       </div>
 
       {/* Modal Admin: Gerenciar Lista de Compras (adicionar, editar quantidades e remover itens) */}

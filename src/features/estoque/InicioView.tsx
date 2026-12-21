@@ -1,4 +1,5 @@
-﻿import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+﻿import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { formatarData, TIPO_LABEL } from '../../utils/format';
 import type { Movimentacao, Reserva } from '../../types/estoque';
@@ -18,6 +19,8 @@ interface Dashboard {
 export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
   const qc = useQueryClient();
 
+  const [erro, setErro] = useState('');
+
   const { data } = useQuery({
     queryKey: ['dashboard'],
     queryFn: async () => (await api.get<{ data: Dashboard }>('/dashboard')).data.data,
@@ -26,10 +29,12 @@ export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
   const confirmarEntrega = useMutation({
     mutationFn: (id: number) => api.post(`/reservas/${id}/confirmar`),
     onSuccess: () => {
+      setErro('');
       for (const key of ['dashboard', 'estoque', 'reservas', 'movimentacoes']) {
         qc.invalidateQueries({ queryKey: [key] });
       }
     },
+    onError: (err: any) => setErro(err?.response?.data?.message || 'Erro ao entregar a reserva.'),
   });
 
   if (!data) {
@@ -95,6 +100,12 @@ export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
               + Nova Reserva
             </button>
           </div>
+
+          {erro && (
+            <div role="alert" className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
+              {erro}
+            </div>
+          )}
 
           <div className="divide-y divide-[#1f2633] flex-1">
             {reservas_pendentes.length === 0 ? (

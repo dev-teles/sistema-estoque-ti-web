@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { PaginatedResponse } from '../types/estoque';
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
@@ -24,6 +25,20 @@ api.interceptors.response.use(
     return Promise.reject(err);
   },
 );
+
+/** Percorre todas as páginas (a API devolve no máximo 100 registros por vez). */
+export async function buscarTodasPaginas<T>(url: string): Promise<T[]> {
+  const itens: T[] = [];
+  let pagina = 1;
+  let ultima = 1;
+  do {
+    const { data } = await api.get<PaginatedResponse<T>>(url, { params: { per_page: 100, page: pagina } });
+    itens.push(...data.data);
+    ultima = data.meta.last_page;
+    pagina += 1;
+  } while (pagina <= ultima);
+  return itens;
+}
 
 export interface AuvoTarefa {
   task_id: number;
