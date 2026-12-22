@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api, setOnUnauthorized } from '../services/api';
 import type { Usuario } from '../types/estoque';
 
@@ -13,6 +14,7 @@ interface AuthContextData {
 const AuthContext = createContext<AuthContextData | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
   const [user, setUser] = useState<Usuario | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -38,6 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password,
       website: website || undefined,
     });
+    // Dados em cache podem ser de outro usuário que usou este navegador.
+    qc.clear();
     setUser(res.data.user);
   };
 

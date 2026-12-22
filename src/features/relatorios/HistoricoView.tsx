@@ -94,7 +94,7 @@ export function HistoricoView({
   const [unidadeAvulsa, setUnidadeAvulsa] = useState('un');
   const [prioridadeAvulsa, setPrioridadeAvulsa] = useState<'critico' | 'alerta' | 'regular'>('alerta');
 
-  const { data: resposta } = useQuery({
+  const { data: resposta, isError: falhouHistorico } = useQuery({
     queryKey: ['movimentacoes', tipo, pagina],
     queryFn: async () =>
       (
@@ -125,6 +125,7 @@ export function HistoricoView({
       qc.invalidateQueries({ queryKey: ['movimentacoes'] });
       qc.invalidateQueries({ queryKey: ['estoque'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
+      qc.invalidateQueries({ queryKey: ['catalogo-simples'] });
       setEstornandoId(null);
       setJustificativaEstorno('');
       setErro('');
@@ -144,10 +145,30 @@ export function HistoricoView({
     });
   };
 
+  // Um item adicionado à mão pode depois entrar na lista automática: vale só a linha manual, sem comprar em dobro.
+  const idsManuais = new Set(customState.manuais.map((m) => Number(m.item_id)));
+
+  /** Os itens manuais ficam salvos no navegador; saldos e mínimos vêm sempre do estoque atual. */
+  const comSaldoAtual = (m: ItemListaCompras): ItemListaCompras => {
+    const auto = itensAutomaticos.find((a) => Number(a.item_id) === Number(m.item_id));
+    if (auto) return { ...auto, uid: m.uid, sugestao_compra: m.sugestao_compra, manual: true };
+    const atual = estoqueCatalogo?.find((u) => u.item.id === Number(m.item_id));
+    if (!atual) return m;
+    return {
+      ...m,
+      nome: atual.item.nome,
+      saldo_fisico: atual.saldo_fisico,
+      saldo_disponivel: atual.saldo_disponivel,
+      quantidade_minima: atual.item.quantidade_minima,
+      ponto_pedido: atual.item.quantidade_minima,
+      status_reposicao: atual.status_reposicao,
+    };
+  };
+
   // Monta a lista final combinando os itens automáticos (não removidos) + itens adicionados manualmente
   const itensListaFinal: ItemListaCompras[] = [
     ...itensAutomaticos
-      .filter((i) => !customState.removidosIds.includes(Number(i.item_id)))
+      .filter((i) => !customState.removidosIds.includes(Number(i.item_id)) && !idsManuais.has(Number(i.item_id)))
       .map((i) => ({
         ...i,
         sugestao_compra:
@@ -156,7 +177,7 @@ export function HistoricoView({
             : i.sugestao_compra,
       })),
     ...customState.manuais.map((m) => ({
-      ...m,
+      ...comSaldoAtual(m),
       sugestao_compra:
         customState.quantidadesEditadas[m.uid] !== undefined
           ? customState.quantidadesEditadas[m.uid]
@@ -232,6 +253,10 @@ export function HistoricoView({
         return {
           ...prev,
           manuais: prev.manuais.filter((m) => m.uid !== item.uid),
+          // Sem isto, o item removido voltaria na hora pela lista automática.
+          removidosIds: itensAutomaticos.some((a) => Number(a.item_id) === Number(item.item_id))
+            ? [...new Set([...prev.removidosIds, Number(item.item_id)])]
+            : prev.removidosIds,
           quantidadesEditadas: novasQtds,
         };
       });
@@ -444,6 +469,13 @@ export function HistoricoView({
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1f2633]">
+            {falhouHistorico && (
+              <tr>
+                <td colSpan={podeGerir ? 8 : 7} className="p-8 text-center text-xs text-[#f87171]">
+                  Não foi possível carregar o histórico. Verifique a conexão e tente novamente.
+                </td>
+              </tr>
+            )}
             {data
               ?.filter((m) => {
                 const termo = buscaDestino.trim().toLowerCase();
@@ -486,7 +518,7 @@ export function HistoricoView({
                   </td>
                   <td className="py-3 px-4 text-xs text-[#f1ede4]">{m.user?.name}</td>
                   <td className="py-3 px-4 text-xs text-[#949ba6]">
-                    {m.destino || m.justificativa || '—'}
+                    {[m.destino, m.justificativa].filter(Boolean).join(' — ') || '—'}
                   </td>
                   {podeGerir && (
                     <td className="py-3 px-4 text-right whitespace-nowrap">

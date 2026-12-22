@@ -76,8 +76,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   });
 
   const salvarEdicaoUsuario = useMutation({
-    mutationFn: async (e: React.FormEvent) => {
-      e.preventDefault();
+    mutationFn: async () => {
       if (!usuarioEditando) return;
       const payload: Record<string, any> = {
         name: editName.trim(),
@@ -105,8 +104,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   });
 
   const criarUsuario = useMutation({
-    mutationFn: async (e: React.FormEvent) => {
-      e.preventDefault();
+    mutationFn: async () => {
       await api.post('/usuarios', { name, email, password, role });
     },
     onSuccess: () => {
@@ -142,7 +140,10 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form
-          onSubmit={(e) => criarUsuario.mutate(e)}
+          onSubmit={(e) => {
+            e.preventDefault();
+            criarUsuario.mutate();
+          }}
           className="lg:col-span-4 bg-[#0e1218] p-6 border border-[#1f2633] space-y-4 h-fit"
         >
           <h2 className="text-lg font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">
@@ -358,7 +359,10 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
       {usuarioEditando && (
         <div className="fixed inset-0 z-50 bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
           <form
-            onSubmit={(e) => salvarEdicaoUsuario.mutate(e)}
+            onSubmit={(e) => {
+              e.preventDefault();
+              salvarEdicaoUsuario.mutate();
+            }}
             className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[#1f2633] pb-3">

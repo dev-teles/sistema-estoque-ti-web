@@ -3,6 +3,7 @@
  * Suporta larguras de coluna, células mescladas, cores, bordas, formatos numéricos/moeda (R$),
  * congelamento de cabeçalho e autofiltro.
  */
+import { hojeLocalIso } from './format';
 
 export type CellStyleId =
   | 'title'
@@ -505,7 +506,7 @@ function formatarDataIsoBr(iso?: string): string {
  */
 export function exportarPlanilhaListaCompras(itens: any[], janelaDias = 30) {
   const totalCols = 13;
-  const hojeIso = new Date().toISOString().slice(0, 10);
+  const hojeIso = hojeLocalIso();
   const totalEmFalta = itens.filter((i) => Number(i.saldo_disponivel ?? 0) <= 0).length;
   const totalAlerta = itens.filter(
     (i) => Number(i.saldo_disponivel ?? 0) > 0 && Number(i.saldo_disponivel ?? 0) <= Number(i.quantidade_minima ?? 0),

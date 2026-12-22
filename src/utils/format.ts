@@ -31,6 +31,12 @@ export const TIPO_LABEL: Record<string, { texto: string; cor: string; dot: strin
   },
 };
 
+/** Data local (YYYY-MM-DD): toISOString() usa UTC e viraria o dia à noite. */
+export function hojeLocalIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function formatarData(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);

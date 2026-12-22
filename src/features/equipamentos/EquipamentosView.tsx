@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, buscarTodasPaginas, mensagemDeErro } from '../../services/api';
 import { listarSetores, registrarSetor } from '../../utils/alocacao';
+import { hojeLocalIso } from '../../utils/format';
 import { baixarPlanilhaXlsx } from '../../utils/relatoriosExcel';
 import { ImportarPlanilhaModal } from './ImportarPlanilhaModal';
 import type {
@@ -48,12 +49,25 @@ const STATUS_CONFIG: Record<StatusEquipamento, { label: string; cor: string; dot
   },
 };
 
+const SEM_SETOR = 'Sem setor';
+
+/** Mesma regra do filtro "sem_responsavel" da API. */
+const semResponsavel = (eq: Pick<Equipamento, 'pessoa' | 'status' | 'tipo' | 'setor'>) =>
+  !eq.pessoa && eq.status === 'em_uso' && (eq.tipo === 'notebook' || eq.setor === SEM_SETOR);
+
+/** Texto exibido quando não há pessoa vinculada. */
+const textoSemPessoa = (eq: Equipamento) => {
+  if (semResponsavel(eq)) return 'Sem responsável';
+  return eq.status === 'em_uso' ? 'Uso do setor' : '—';
+};
+
 export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
   const [filtroSetor, setFiltroSetor] = useState('');
   const [filtroStatus, setFiltroStatus] = useState('');
+  const [soSemResponsavel, setSoSemResponsavel] = useState(false);
 
   // Modal Cadastro / Edição / Transferência
   const [modalAberto, setModalAberto] = useState(false);
@@ -76,13 +90,14 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
   const [aviso, setAviso] = useState('');
 
   const { data: equipamentos = [], isLoading, isError } = useQuery({
-    queryKey: ['equipamentos', search, filtroTipo, filtroSetor, filtroStatus],
+    queryKey: ['equipamentos', search, filtroTipo, filtroSetor, filtroStatus, soSemResponsavel],
     queryFn: () =>
       buscarTodasPaginas<Equipamento>('/equipamentos', {
         search: search || undefined,
         tipo: filtroTipo || undefined,
         setor: filtroSetor || undefined,
         status: filtroStatus || undefined,
+        sem_responsavel: soSemResponsavel ? 1 : undefined,
       }),
   });
 
@@ -114,9 +129,6 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
     mutationFn: async () => {
       if (!/^\d{4}$/.test(patrimonio.trim())) {
         throw new Error('O número de patrimônio deve ter exatamente 4 dígitos (ex: 2136).');
-      }
-      if (tipo === 'notebook' && status === 'em_uso' && !pessoa.trim()) {
-        throw new Error('Para notebook em uso, informe a pessoa responsável.');
       }
       if (setor.trim()) {
         registrarSetor(setor);
@@ -160,7 +172,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
   });
 
   const exportarExcel = () => {
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = hojeLocalIso();
     const totalCols = 8;
     const rows: any[][] = [
       [
@@ -227,7 +239,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
         { v: eq.patrimonio, s: alt ? 'textCenterAlt' : 'textCenter' },
         { v: eq.numero_serie || '—', s: alt ? 'textAlt' : 'text' },
         { v: eq.setor, s: alt ? 'textBoldAlt' : 'textBold' },
-        { v: eq.pessoa || 'Uso do Setor', s: alt ? 'textAlt' : 'text' },
+        { v: eq.pessoa || textoSemPessoa(eq), s: alt ? 'textAlt' : 'text' },
         { v: STATUS_CONFIG[eq.status]?.label ?? eq.status, s: statusStyle },
         { v: eq.observacao || '', s: alt ? 'textAlt' : 'text' },
       ]);
@@ -246,7 +258,9 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
 
   const totalNotebooks = equipamentos.filter((e) => e.tipo === 'notebook').length;
   const totalImpressoras = equipamentos.filter((e) => e.tipo === 'impressora').length;
-  const totalEmUso = equipamentos.filter((e) => e.status === 'em_uso').length;
+  const totalEmUso = equipamentos.filter((e) => e.status === 'em_uso' && e.setor !== SEM_SETOR).length;
+  const totalSemSetor = equipamentos.filter((e) => e.status === 'em_uso' && e.setor === SEM_SETOR).length;
+  const totalOutros = equipamentos.length - totalNotebooks - totalImpressoras;
   const totalManutencao = equipamentos.filter((e) => e.status === 'manutencao').length;
 
   return (
@@ -297,7 +311,16 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
       )}
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 border border-[#1f2633] bg-[#0e1218] divide-y md:divide-y-0 md:divide-x divide-[#1f2633]">
+      <div className="grid grid-cols-2 md:grid-cols-5 border border-[#1f2633] bg-[#0e1218] divide-y md:divide-y-0 md:divide-x divide-[#1f2633]">
+        <div className="p-4 col-span-2 md:col-span-1">
+          <span className="text-xs text-[#949ba6]">Total</span>
+          <p className="text-2xl font-bold text-[#f1ede4] mt-1">{equipamentos.length}</p>
+          {totalOutros > 0 && (
+            <p className="text-[11px] text-[#949ba6]">
+              inclui {totalOutros} {totalOutros === 1 ? 'outro' : 'outros'}
+            </p>
+          )}
+        </div>
         <div className="p-4">
           <span className="text-xs text-[#949ba6]">Notebooks</span>
           <p className="text-2xl font-bold text-[#60a5fa] mt-1">{totalNotebooks}</p>
@@ -309,6 +332,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
         <div className="p-4">
           <span className="text-xs text-[#949ba6]">Em uso nos setores</span>
           <p className="text-2xl font-bold text-[#34d399] mt-1">{totalEmUso}</p>
+          {totalSemSetor > 0 && <p className="text-[11px] text-[#e5a93c]">+ {totalSemSetor} sem setor</p>}
         </div>
         <div className="p-4">
           <span className="text-xs text-[#949ba6]">Em manutenção</span>
@@ -318,7 +342,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
 
       {/* Filtros */}
       <div className="bg-[#0e1218] p-3.5 border border-[#1f2633] grid grid-cols-1 md:grid-cols-12 gap-3">
-        <div className="md:col-span-5">
+        <div className="md:col-span-12 lg:col-span-4">
           <input
             type="search"
             aria-label="Buscar equipamento"
@@ -329,7 +353,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
           />
         </div>
 
-        <div className="md:col-span-2">
+        <div className="md:col-span-3 lg:col-span-2">
           <select
             aria-label="Filtrar por tipo"
             value={filtroTipo}
@@ -343,7 +367,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
           </select>
         </div>
 
-        <div className="md:col-span-3">
+        <div className="md:col-span-3 lg:col-span-2">
           <select
             aria-label="Filtrar por setor"
             value={filtroSetor}
@@ -359,7 +383,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
           </select>
         </div>
 
-        <div className="md:col-span-2">
+        <div className="md:col-span-3 lg:col-span-2">
           <select
             aria-label="Filtrar por status"
             value={filtroStatus}
@@ -373,6 +397,19 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
             <option value="baixado">Baixado</option>
           </select>
         </div>
+
+        <button
+          type="button"
+          aria-pressed={soSemResponsavel}
+          onClick={() => setSoSemResponsavel((v) => !v)}
+          className={`md:col-span-3 lg:col-span-2 border px-3 py-2 text-sm whitespace-nowrap transition-colors cursor-pointer ${
+            soSemResponsavel
+              ? 'border-[#e5a93c] bg-[#e5a93c]/10 text-[#e5a93c]'
+              : 'border-[#2d3748] bg-[#090b0f] text-[#949ba6] hover:text-[#f1ede4]'
+          }`}
+        >
+          Sem responsável
+        </button>
       </div>
 
       {/* Tabela */}
@@ -380,13 +417,13 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
         <table className="w-full text-left border-collapse text-sm">
           <thead>
             <tr className="border-b border-[#2d3748] bg-[#090b0f] text-xs font-semibold text-[#949ba6]">
-              <th className="py-3 px-4">Tipo</th>
-              <th className="py-3 px-4">Equipamento / Modelo</th>
-              <th className="py-3 px-4">Patrimônio</th>
-              <th className="py-3 px-4">Setor</th>
-              <th className="py-3 px-4">Pessoa Responsável</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4 text-right">Ações</th>
+              <th className="py-3 px-2 xl:px-4">Tipo</th>
+              <th className="py-3 px-2 xl:px-4">Equipamento / Modelo</th>
+              <th className="py-3 px-2 xl:px-4">Patrimônio</th>
+              <th className="py-3 px-2 xl:px-4">Setor</th>
+              <th className="py-3 px-2 xl:px-4">Pessoa Responsável</th>
+              <th className="py-3 px-2 xl:px-4">Status</th>
+              <th className="md:sticky right-0 bg-[#090b0f] py-3 px-2 xl:px-4 text-right">Ações</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1f2633]">
@@ -402,7 +439,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
                   Não foi possível carregar os equipamentos. Atualize a página para tentar de novo.
                 </td>
               </tr>
-            ) : equipamentos.length === 0 && (search || filtroTipo || filtroSetor || filtroStatus) ? (
+            ) : equipamentos.length === 0 && (search || filtroTipo || filtroSetor || filtroStatus || soSemResponsavel) ? (
               <tr>
                 <td colSpan={7} className="p-10 text-center text-xs text-[#5e6673]">
                   Nenhum equipamento encontrado com esses filtros.
@@ -420,13 +457,13 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
                 const statusInfo = STATUS_CONFIG[eq.status] ?? STATUS_CONFIG.em_uso;
 
                 return (
-                  <tr key={eq.id} className="hover:bg-[#141922] transition-colors">
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                  <tr key={eq.id} className="group hover:bg-[#141922] transition-colors">
+                    <td className="py-3.5 px-2 xl:px-4 whitespace-nowrap">
                       <span className={`inline-block px-2 py-0.5 border text-xs font-medium ${tipoInfo.cor}`}>
                         {tipoInfo.label}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="py-3.5 px-2 xl:px-4">
                       <p className="font-semibold text-[#f1ede4]">{eq.modelo}</p>
                       {(eq.numero_serie || eq.observacao) && (
                         <p className="text-[11px] text-[#5e6673]">
@@ -436,18 +473,24 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
                         </p>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-sm font-bold text-[#d4a359] whitespace-nowrap">
+                    <td className="py-3.5 px-2 xl:px-4 font-mono text-sm font-bold text-[#d4a359] whitespace-nowrap">
                       {eq.patrimonio}
                     </td>
-                    <td className="py-3.5 px-4 font-medium text-[#f1ede4]">{eq.setor}</td>
-                    <td className="py-3.5 px-4 text-xs">
+                    <td
+                      className={`py-3.5 px-2 xl:px-4 font-medium ${eq.setor === SEM_SETOR ? 'text-[#e5a93c]' : 'text-[#f1ede4]'}`}
+                    >
+                      {eq.setor}
+                    </td>
+                    <td className="py-3.5 px-2 xl:px-4 text-xs">
                       {eq.pessoa ? (
                         <span className="text-[#f1ede4] font-medium">{eq.pessoa}</span>
                       ) : (
-                        <span className="text-[#5e6673] italic">Uso do setor</span>
+                        <span className={semResponsavel(eq) ? 'text-[#e5a93c]' : 'text-[#5e6673] italic'}>
+                          {textoSemPessoa(eq)}
+                        </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td className="py-3.5 px-2 xl:px-4 whitespace-nowrap">
                       <span
                         className={`inline-flex items-center gap-1.5 px-2 py-0.5 border text-xs font-medium ${statusInfo.cor}`}
                       >
@@ -455,7 +498,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
                         {statusInfo.label}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-2">
+                    <td className="md:sticky right-0 bg-[#0e1218] group-hover:bg-[#141922] py-3.5 px-2 xl:px-4 text-right whitespace-nowrap space-x-2">
                       <button
                         type="button"
                         onClick={() => abrirModal(eq)}
@@ -609,11 +652,10 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
 
               <div>
                 <label className="block text-xs text-[#949ba6] mb-1">
-                  Pessoa {tipo === 'notebook' && status === 'em_uso' ? '*' : '(opcional)'}
+                  Pessoa <span className="text-[#5e6673]">(opcional)</span>
                 </label>
                 <input
                   type="text"
-                  required={tipo === 'notebook' && status === 'em_uso'}
                   placeholder={
                     tipo === 'impressora'
                       ? 'Opcional (deixe vazio se for do setor)'
@@ -636,6 +678,12 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
                 className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
               />
             </div>
+
+            {semResponsavel({ pessoa: pessoa.trim(), status, tipo, setor: setor.trim() }) && (
+              <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
+                Sem pessoa informada: pode salvar, mas o equipamento aparecerá como "Sem responsável".
+              </div>
+            )}
 
             {erroForm && (
               <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">

@@ -57,11 +57,11 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 bg-[#090b0f]/95 backdrop-blur-md border-b border-[#1f2633]">
-      <div className="max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 h-20 flex items-center justify-between gap-4 xl:gap-6">
+      <div className="max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 lg:h-20 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-4 xl:gap-6">
         <button
           type="button"
           onClick={() => onSelectAba('inicio')}
-          className="flex items-center shrink-0 cursor-pointer group"
+          className="h-16 lg:h-20 flex items-center shrink-0 cursor-pointer group"
         >
           <img
             src="/logo.png"
@@ -70,7 +70,7 @@ export function Header({
           />
         </button>
 
-        <nav className="flex items-center h-full overflow-x-auto no-scrollbar border-x border-[#1f2633]/60 px-1 xl:px-4">
+        <nav className="order-last lg:order-none w-full lg:w-auto flex items-center lg:h-full overflow-x-auto no-scrollbar border-t lg:border-t-0 lg:border-x border-[#1f2633]/60 lg:px-1 xl:px-4">
           {abas
             .filter((a) => a.visivel)
             .map((item) => {
@@ -80,7 +80,7 @@ export function Header({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectAba(item.id)}
-                  className={`relative h-20 px-2 xl:px-5 flex items-center text-[13px] xl:text-sm whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`relative h-11 lg:h-20 px-2.5 lg:px-2 xl:px-5 flex items-center text-[13px] xl:text-sm whitespace-nowrap transition-colors cursor-pointer ${
                     ativo
                       ? 'text-[#f1ede4] font-semibold'
                       : 'text-[#949ba6] hover:text-[#f1ede4]'

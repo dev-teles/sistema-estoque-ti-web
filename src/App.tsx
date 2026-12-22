@@ -8,11 +8,11 @@ import { EquipamentosView } from './features/equipamentos/EquipamentosView';
 import { ReservasView } from './features/reservas/ReservasView';
 import { HistoricoView } from './features/relatorios/HistoricoView';
 import { EquipeView } from './features/relatorios/EquipeView';
+import type { Usuario } from './types/estoque';
 import type { Aba } from './types/navigation';
 
 export default function App() {
   const { user, loading, login, logout } = useAuth();
-  const [aba, setAba] = useState<Aba>('inicio');
 
   if (loading) {
     return (
@@ -26,6 +26,13 @@ export default function App() {
     return <LoginScreen onLogin={login} />;
   }
 
+  return <Painel key={user.id} user={user} onLogout={logout} />;
+}
+
+/** Área logada. É remontada a cada login, para não herdar a aba aberta por outro usuário. */
+function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
+  const [aba, setAba] = useState<Aba>('inicio');
+
   const podeGerir = user.role === 'admin' || user.role === 'gestor';
   const ehAdmin = user.role === 'admin';
 
@@ -35,7 +42,7 @@ export default function App() {
         user={user}
         aba={aba}
         onSelectAba={setAba}
-        onLogout={logout}
+        onLogout={onLogout}
       />
 
       <main className="max-w-[1360px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-8 flex-1">

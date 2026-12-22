@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Paginacao } from '../../components/ui/Paginacao';
 import { api, buscarTarefaAuvo, buscarTodasPaginas } from '../../services/api';
@@ -40,7 +40,12 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
   const [modalInativos, setModalInativos] = useState(false);
   const [erroInativos, setErroInativos] = useState('');
 
+  // Identifica a abertura atual do modal, para descartar buscas do Auvo feitas para outro item.
+  const aberturaModal = useRef(0);
+
   const abrirModalMovimento = (unidade: UnidadeEstoque, tipo: 'entrada' | 'saida') => {
+    aberturaModal.current += 1;
+    setBuscandoAuvo(false);
     setItemAcao({ unidade, tipo });
     setQuantidade(1);
     setMotivo('consumo');
@@ -89,7 +94,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
     },
   });
 
-  const { data: estoque, isLoading } = useQuery({
+  const { data: estoque, isLoading, isError } = useQuery({
     queryKey: ['estoque', search, categoriaId, status, pagina],
     queryFn: async () =>
       (
@@ -107,19 +112,23 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
 
   const handleBuscarAuvo = async () => {
     if (!taskIdAuvo.replace(/\D/g, '')) return;
+    const abertura = aberturaModal.current;
     setBuscandoAuvo(true);
     setMsgErro('');
     try {
       const tarefa = await buscarTarefaAuvo(taskIdAuvo);
+      if (abertura !== aberturaModal.current) return;
       setAuvoDemo(!!tarefa.modo_demo);
       setPessoaDestino(tarefa.solicitante);
       if (tarefa.orientacao) {
         setJustificativa(tarefa.orientacao);
       }
     } catch (err: any) {
-      setMsgErro(err?.response?.data?.message || 'Tarefa não encontrada no Auvo.');
+      if (abertura === aberturaModal.current) {
+        setMsgErro(err?.response?.data?.message || 'Tarefa não encontrada no Auvo.');
+      }
     } finally {
-      setBuscandoAuvo(false);
+      if (abertura === aberturaModal.current) setBuscandoAuvo(false);
     }
   };
 
@@ -155,6 +164,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       qc.invalidateQueries({ queryKey: ['estoque'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       qc.invalidateQueries({ queryKey: ['movimentacoes'] });
+      qc.invalidateQueries({ queryKey: ['catalogo-simples'] });
       setItemAcao(null);
       setQuantidade(1);
       setTaskIdAuvo('');
@@ -336,8 +346,16 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
                   Carregando...
                 </td>
               </tr>
+            ) : isError || !estoque?.data.length ? (
+              <tr>
+                <td colSpan={6} className={`p-8 text-center text-xs ${isError ? 'text-[#f87171]' : 'text-[#5e6673]'}`}>
+                  {isError
+                    ? 'Não foi possível carregar o estoque. Verifique a conexão e tente novamente.'
+                    : 'Nenhum item encontrado.'}
+                </td>
+              </tr>
             ) : (
-              estoque?.data.map((u) => (
+              estoque.data.map((u) => (
                 <tr key={u.id} className="hover:bg-[#141922] transition-colors">
                   <td className="py-3.5 px-4 font-semibold text-[#f1ede4]">
                     <div>{u.item.nome}</div>

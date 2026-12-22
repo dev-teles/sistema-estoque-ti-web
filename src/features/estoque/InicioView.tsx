@@ -21,7 +21,7 @@ export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
 
   const [erro, setErro] = useState('');
 
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ['dashboard'],
     queryFn: async () => (await api.get<{ data: Dashboard }>('/dashboard')).data.data,
   });
@@ -30,12 +30,20 @@ export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
     mutationFn: (id: number) => api.post(`/reservas/${id}/confirmar`),
     onSuccess: () => {
       setErro('');
-      for (const key of ['dashboard', 'estoque', 'reservas', 'movimentacoes']) {
+      for (const key of ['dashboard', 'estoque', 'catalogo-simples', 'reservas', 'movimentacoes']) {
         qc.invalidateQueries({ queryKey: [key] });
       }
     },
     onError: (err: any) => setErro(err?.response?.data?.message || 'Erro ao entregar a reserva.'),
   });
+
+  if (!data && isError) {
+    return (
+      <p role="alert" className="text-sm text-[#f87171]">
+        Não foi possível carregar o resumo. Verifique a conexão e atualize a página.
+      </p>
+    );
+  }
 
   if (!data) {
     return <p className="text-sm text-[#949ba6]">Carregando...</p>;

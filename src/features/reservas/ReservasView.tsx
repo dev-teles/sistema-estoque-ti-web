@@ -25,7 +25,7 @@ export function ReservasView() {
     queryFn: () => buscarTodasPaginas<ItemCatalogo>('/catalogo'),
   });
 
-  const { data: respostaReservas } = useQuery({
+  const { data: respostaReservas, isError: falhouReservas } = useQuery({
     queryKey: ['reservas', pagina],
     queryFn: async () =>
       (
@@ -79,6 +79,7 @@ export function ReservasView() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['reservas'] });
       qc.invalidateQueries({ queryKey: ['estoque'] });
+      qc.invalidateQueries({ queryKey: ['catalogo-simples'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       setSetor('');
       setPessoa('');
@@ -98,6 +99,7 @@ export function ReservasView() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['reservas'] });
       qc.invalidateQueries({ queryKey: ['estoque'] });
+      qc.invalidateQueries({ queryKey: ['catalogo-simples'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       qc.invalidateQueries({ queryKey: ['movimentacoes'] });
       setErro('');
@@ -254,7 +256,13 @@ export function ReservasView() {
           </div>
 
           <div className="divide-y divide-[#1f2633]">
-            {!reservas || reservas.length === 0 ? (
+            {falhouReservas ? (
+              <p role="alert" className="p-10 text-center text-xs text-[#f87171]">
+                Não foi possível carregar as reservas. Verifique a conexão e tente novamente.
+              </p>
+            ) : !reservas ? (
+              <p className="p-10 text-center text-xs text-[#5e6673]">Carregando...</p>
+            ) : reservas.length === 0 ? (
               <p className="p-10 text-center text-xs text-[#5e6673]">Nenhuma reserva pendente.</p>
             ) : (
               reservas.map((r) => (
