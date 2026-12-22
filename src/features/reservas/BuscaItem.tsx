@@ -29,13 +29,14 @@ export function BuscaItem({
   const [aberta, setAberta] = useState(false);
   const [ativo, setAtivo] = useState(0);
 
-  // Quando o formulário é limpo (item volta a ''), o nome do item some junto.
-  // Se o item saiu porque a pessoa começou a digitar outra busca, o texto dela fica.
+  // Item escolhido de fora (ao editar uma retirada) mostra o nome dele. Quando o formulário é limpo
+  // (item volta a ''), o nome some junto; se o item saiu porque a pessoa começou outra busca, o texto dela fica.
   const [valorAnterior, setValorAnterior] = useState(value);
   if (value !== valorAnterior) {
     const nomeAnterior = itens?.find((i) => String(i.id) === valorAnterior)?.nome;
     setValorAnterior(value);
-    if (!value && texto === nomeAnterior) setTexto('');
+    if (value) setTexto(itens?.find((i) => String(i.id) === value)?.nome ?? texto);
+    else if (texto === nomeAnterior) setTexto('');
   }
 
   // Com um item já escolhido, abrir a lista mostra o catálogo todo.

@@ -55,6 +55,18 @@ export function formatarVinculo(naSede: boolean, setor: string, pessoa: string):
  * - Apenas Setor   -> "Setor: <setor>"
  * - Apenas Pessoa  -> "<pessoa>"
  */
+/** Desfaz formatarVinculo: separa setor e pessoa (ou supervisora) do texto gravado. */
+export function lerVinculo(texto: string): { setor: string; pessoa: string } {
+  const t = texto.trim();
+  const supervisora = t.match(/^Supervisora:\s*(.*)$/);
+  if (supervisora) return { setor: '', pessoa: supervisora[1] };
+  const setorEPessoa = t.match(/^Setor:\s*(.*?)\s*•\s*Pessoa:\s*(.*)$/);
+  if (setorEPessoa) return { setor: setorEPessoa[1], pessoa: setorEPessoa[2] };
+  const soSetor = t.match(/^Setor:\s*(.*)$/);
+  if (soSetor) return { setor: soSetor[1], pessoa: '' };
+  return { setor: '', pessoa: t };
+}
+
 export function formatarVinculoDestino(setor: string, pessoa: string): string {
   const s = setor.trim();
   const p = pessoa.trim();
