@@ -3,22 +3,36 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Paginacao } from '../../components/ui/Paginacao';
 import { api, buscarTarefaAuvo, buscarTodasPaginas, mensagemDeErro } from '../../services/api';
 import { formatarData } from '../../utils/format';
-import { formatarVinculoDestino, listarSetores, registrarSetor } from '../../utils/alocacao';
+import { formatarVinculo, listarSetores, registrarSetor } from '../../utils/alocacao';
+import { SeletorClinica } from '../clinicas/SeletorClinica';
+import { useAceitaSetor, useClinicas } from '../../hooks/useClinicas';
 import type { ItemCatalogo, PaginatedResponse, Reserva } from '../../types/estoque';
+
+/** Como o material chega a quem pediu. Na Sede é sempre retirada na sala do TI. */
+const RETIRADA_TI = 'Retirada na sala do TI';
+const ENTREGA_CLINICA = 'Entrega na clínica';
 
 export function ReservasView() {
   const qc = useQueryClient();
   const [itemId, setItemId] = useState('');
   const [quantidade, setQuantidade] = useState(1);
   const [taskIdAuvo, setTaskIdAuvo] = useState('');
+  const [clinicaId, setClinicaId] = useState('');
   const [setor, setSetor] = useState('');
   const [pessoa, setPessoa] = useState('');
-  const [observacao, setObservacao] = useState('');
+  const [formaRetirada, setFormaRetirada] = useState('');
   const [buscandoAuvo, setBuscandoAuvo] = useState(false);
   const [avisoAuvo, setAvisoAuvo] = useState('');
   const [auvoDemo, setAuvoDemo] = useState(false);
   const [pagina, setPagina] = useState(1);
   const [erro, setErro] = useState('');
+  // Reserva sem clínica (ex.: vinda do Auvo) aguardando a escolha da clínica para a entrega.
+  const aceitaSetor = useAceitaSetor(clinicaId);
+  const naSede = aceitaSetor && !!clinicaId;
+  const { data: clinicasAtivas } = useClinicas();
+  const [entregando, setEntregando] = useState<Reserva | null>(null);
+  const [clinicaEntrega, setClinicaEntrega] = useState('');
+  const [erroEntrega, setErroEntrega] = useState('');
 
   const { data: catalogo } = useQuery({
     queryKey: ['catalogo-simples'],
@@ -43,9 +57,6 @@ export function ReservasView() {
     try {
       const tarefa = await buscarTarefaAuvo(taskIdAuvo);
       setPessoa(tarefa.solicitante);
-      if (tarefa.orientacao) {
-        setObservacao(tarefa.orientacao);
-      }
       setAuvoDemo(!!tarefa.modo_demo);
       setAvisoAuvo(
         tarefa.modo_demo
@@ -62,18 +73,29 @@ export function ReservasView() {
   const criarReserva = useMutation({
     mutationKey: ['criar-reserva'],
     mutationFn: async () => {
-      const solicitanteFormatado = formatarVinculoDestino(setor, pessoa);
+      const setorValido = aceitaSetor ? setor : '';
+      // Numa clínica, sem supervisora informada, o solicitante é a própria clínica.
+      const nomeClinica = clinicasAtivas?.find((c) => String(c.id) === clinicaId)?.nome ?? '';
+      const solicitanteFormatado =
+        formatarVinculo(aceitaSetor, setorValido, pessoa) || (aceitaSetor ? '' : nomeClinica.slice(0, 150));
+      if (!clinicaId) {
+        throw new Error('Escolha a clínica ou a Sede.');
+      }
       if (!solicitanteFormatado) {
         throw new Error('Informe ao menos o Setor (ou a Pessoa).');
       }
-      if (setor.trim()) {
-        registrarSetor(setor);
+      if (!formaRetirada) {
+        throw new Error('Escolha se é retirada na sala do TI ou entrega na clínica.');
+      }
+      if (setorValido.trim()) {
+        registrarSetor(setorValido);
       }
       await api.post('/reservas', {
         item_id: Number(itemId),
         quantidade,
         solicitante: solicitanteFormatado,
-        observacao: observacao || undefined,
+        clinica_id: Number(clinicaId),
+        observacao: formaRetirada,
       });
     },
     onSuccess: () => {
@@ -82,9 +104,10 @@ export function ReservasView() {
       qc.invalidateQueries({ queryKey: ['catalogo-simples'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       qc.invalidateQueries({ queryKey: ['movimentacoes'] });
+      setClinicaId('');
       setSetor('');
       setPessoa('');
-      setObservacao('');
+      setFormaRetirada('');
       setTaskIdAuvo('');
       setAvisoAuvo('');
       setQuantidade(1);
@@ -94,8 +117,9 @@ export function ReservasView() {
   });
 
   const acaoReserva = useMutation({
-    mutationFn: async ({ id, acao }: { id: number; acao: 'confirmar' | 'cancelar' }) => {
-      await api.post(`/reservas/${id}/${acao}`);
+    mutationKey: ['acao-reserva'],
+    mutationFn: async ({ id, acao, clinica_id }: { id: number; acao: 'confirmar' | 'cancelar'; clinica_id?: number }) => {
+      await api.post(`/reservas/${id}/${acao}`, clinica_id ? { clinica_id } : undefined);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['reservas'] });
@@ -104,9 +128,28 @@ export function ReservasView() {
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       qc.invalidateQueries({ queryKey: ['movimentacoes'] });
       setErro('');
+      setEntregando(null);
     },
-    onError: (err: any) => setErro(mensagemDeErro(err, 'Erro ao processar reserva.')),
+    onError: (err: any, vars) => {
+      const msg = mensagemDeErro(err, 'Erro ao processar reserva.');
+      if (vars.clinica_id) setErroEntrega(msg);
+      else setErro(msg);
+    },
   });
+
+  // isMutating é síncrono: barra o clique duplo antes de o botão ser desabilitado.
+  const semAcaoEmCurso = () => qc.isMutating({ mutationKey: ['acao-reserva'] }) === 0;
+
+  const entregar = (r: Reserva) => {
+    if (!semAcaoEmCurso()) return;
+    if (r.clinica) {
+      acaoReserva.mutate({ id: r.id, acao: 'confirmar' });
+      return;
+    }
+    setClinicaEntrega('');
+    setErroEntrega('');
+    setEntregando(r);
+  };
 
   return (
     <div className="space-y-6">
@@ -166,31 +209,45 @@ export function ReservasView() {
             </select>
           </div>
 
+          <SeletorClinica
+            id="clinica-reserva"
+            value={clinicaId}
+            onChange={(id, clinica) => {
+              setClinicaId(id);
+              if (clinica && !clinica.sede) setSetor('');
+              // Na Sede a retirada é sempre na sala do TI; numa clínica, quem reserva escolhe.
+              if (clinica?.sede) setFormaRetirada(RETIRADA_TI);
+              else if (naSede) setFormaRetirada('');
+            }}
+            obrigatorio
+          />
+
           <div className="p-3 bg-[#090b0f] border border-[#1f2633] space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#d4a359]">Vínculo (Setor / Pessoa)</span>
-              <span className="text-[11px] text-[#5e6673]">Setor + Pessoa ou só Setor</span>
-            </div>
+            {aceitaSetor && (
+              <span className="block text-xs font-medium text-[#d4a359]">Vínculo (Setor / Pessoa)</span>
+            )}
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2">
-                <label className="block text-[11px] text-[#949ba6] mb-1">Setor</label>
-                <input
-                  type="text"
-                  list="setores-reservas-list"
-                  placeholder="Ex: Financeiro, RH, TI..."
-                  value={setor}
-                  onChange={(e) => setSetor(e.target.value)}
-                  className="w-full border border-[#2d3748] bg-[#0e1218] px-3 py-2 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
-                />
-                <datalist id="setores-reservas-list">
-                  {listarSetores().map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
-              </div>
+              {aceitaSetor && (
+                <div className="col-span-2">
+                  <label className="block text-[11px] text-[#949ba6] mb-1">Setor</label>
+                  <input
+                    type="text"
+                    list="setores-reservas-list"
+                    placeholder="Ex: Financeiro, RH, TI..."
+                    value={setor}
+                    onChange={(e) => setSetor(e.target.value)}
+                    className="w-full border border-[#2d3748] bg-[#0e1218] px-3 py-2 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+                  />
+                  <datalist id="setores-reservas-list">
+                    {listarSetores().map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                </div>
+              )}
 
-              <div>
+              <div className={aceitaSetor ? '' : 'col-span-3'}>
                 <label className="block text-[11px] text-[#949ba6] mb-1">Qtd.</label>
                 <input
                   type="number"
@@ -205,33 +262,43 @@ export function ReservasView() {
 
             <div>
               <label className="block text-[11px] text-[#949ba6] mb-1">
-                Pessoa <span className="text-[#5e6673]">(opcional — deixe vazio para atrelar só ao setor)</span>
+                {aceitaSetor ? 'Pessoa' : 'Supervisora'}{' '}
+                <span className="text-[#5e6673]">
+                  {aceitaSetor ? '(opcional — deixe vazio para atrelar só ao setor)' : '(opcional — sem ela, vale a clínica)'}
+                </span>
               </label>
               <input
                 type="text"
-                placeholder="Nome do colaborador (opcional)"
+                placeholder={aceitaSetor ? 'Nome do colaborador (opcional)' : 'Nome da supervisora (opcional)'}
                 value={pessoa}
                 onChange={(e) => setPessoa(e.target.value)}
                 className="w-full border border-[#2d3748] bg-[#0e1218] px-3 py-2 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
               />
             </div>
 
-            {formatarVinculoDestino(setor, pessoa) && (
+            {formatarVinculo(aceitaSetor, setor, pessoa) && (
               <p className="text-[11px] text-[#34d399]">
-                Registro: {formatarVinculoDestino(setor, pessoa)}
+                Registro: {formatarVinculo(aceitaSetor, setor, pessoa)}
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs text-[#949ba6] mb-1">Observação</label>
-            <input
-              type="text"
-              placeholder="Opcional"
-              value={observacao}
-              onChange={(e) => setObservacao(e.target.value)}
-              className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
-            />
+            <label htmlFor="forma-retirada" className="block text-xs text-[#949ba6] mb-1">
+              Retirada / Entrega *
+            </label>
+            <select
+              id="forma-retirada"
+              required
+              value={formaRetirada}
+              onChange={(e) => setFormaRetirada(e.target.value)}
+              disabled={naSede}
+              className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359] disabled:opacity-70"
+            >
+              <option value="">Selecione…</option>
+              <option value={RETIRADA_TI}>{RETIRADA_TI}</option>
+              <option value={ENTREGA_CLINICA}>{ENTREGA_CLINICA}</option>
+            </select>
           </div>
 
           {erro && (
@@ -279,6 +346,9 @@ export function ReservasView() {
                     <p className="text-xs text-[#949ba6]">
                       {r.solicitante} • {formatarData(r.created_at)}
                     </p>
+                    <p className={`text-xs ${r.clinica ? 'text-[#949ba6]' : 'text-[#e5a93c]'}`}>
+                      {r.clinica ? r.clinica.nome : 'Sem clínica — informe na entrega'}
+                    </p>
                     {r.observacao && (
                       <p className="text-xs text-[#d4a359]/90">{r.observacao}</p>
                     )}
@@ -288,7 +358,7 @@ export function ReservasView() {
                     <button
                       type="button"
                       disabled={acaoReserva.isPending}
-                      onClick={() => acaoReserva.mutate({ id: r.id, acao: 'confirmar' })}
+                      onClick={() => entregar(r)}
                       className="px-3.5 py-1.5 border border-[#34d399]/40 bg-[#34d399]/10 hover:bg-[#34d399] hover:text-[#090b0f] text-[#34d399] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                     >
                       Entregar
@@ -296,7 +366,9 @@ export function ReservasView() {
                     <button
                       type="button"
                       disabled={acaoReserva.isPending}
-                      onClick={() => acaoReserva.mutate({ id: r.id, acao: 'cancelar' })}
+                      onClick={() => {
+                        if (semAcaoEmCurso()) acaoReserva.mutate({ id: r.id, acao: 'cancelar' });
+                      }}
                       className="px-3 py-1.5 border border-[#2d3748] bg-[#090b0f] hover:border-[#f87171] hover:text-[#f87171] text-xs text-[#949ba6] transition-colors cursor-pointer disabled:opacity-50"
                     >
                       Cancelar
@@ -309,6 +381,63 @@ export function ReservasView() {
           <Paginacao meta={respostaReservas?.meta} onMudar={setPagina} />
         </div>
       </div>
+
+      {/* Entrega de reserva sem clínica */}
+      {entregando && (
+        <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!clinicaEntrega) {
+                setErroEntrega('Escolha a clínica ou a Sede.');
+                return;
+              }
+              if (semAcaoEmCurso()) {
+                acaoReserva.mutate({ id: entregando.id, acao: 'confirmar', clinica_id: Number(clinicaEntrega) });
+              }
+            }}
+            className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4"
+          >
+            <div className="border-b border-[#1f2633] pb-3">
+              <span className="text-xs font-semibold text-[#d4a359]">Entregar</span>
+              <h3 className="text-xl font-bold text-[#f1ede4] mt-0.5">
+                {entregando.quantidade}x {entregando.item?.nome}
+              </h3>
+              <p className="text-xs text-[#949ba6]">{entregando.solicitante}</p>
+            </div>
+
+            <SeletorClinica
+              id="clinica-entrega"
+              value={clinicaEntrega}
+              onChange={(id) => setClinicaEntrega(id)}
+              obrigatorio
+            />
+
+            {erroEntrega && (
+              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
+                {erroEntrega}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
+              <button
+                type="button"
+                onClick={() => setEntregando(null)}
+                className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"
+              >
+                Voltar
+              </button>
+              <button
+                type="submit"
+                disabled={acaoReserva.isPending}
+                className="px-5 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer disabled:opacity-50"
+              >
+                Confirmar entrega
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

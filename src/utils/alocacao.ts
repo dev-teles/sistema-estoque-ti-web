@@ -40,6 +40,16 @@ export function registrarSetor(setor: string) {
 }
 
 /**
+ * Vínculo conforme o local: na Sede, Setor/Pessoa; numa clínica, só a supervisora ("Supervisora: <nome>").
+ * Setor do prédio nunca vai para uma clínica.
+ */
+export function formatarVinculo(naSede: boolean, setor: string, pessoa: string): string {
+  if (naSede) return formatarVinculoDestino(setor, pessoa);
+  const supervisora = pessoa.trim();
+  return supervisora ? `Supervisora: ${supervisora}`.slice(0, 150) : '';
+}
+
+/**
  * Formata o vínculo do equipamento/movimentação para envio à API:
  * - Setor + Pessoa -> "Setor: <setor> • Pessoa: <pessoa>"
  * - Apenas Setor   -> "Setor: <setor>"

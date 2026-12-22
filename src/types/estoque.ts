@@ -17,6 +17,17 @@ export interface Categoria {
   itens_count?: number;
 }
 
+export interface Clinica {
+  id: number;
+  nome: string;
+  endereco?: string | null;
+  ativa: boolean;
+  sede: boolean;
+}
+
+/** Resumo da clínica (ou Sede) gravado na baixa ou na reserva. */
+export type ClinicaResumo = { id: number; nome: string } | null;
+
 export interface ItemCatalogo {
   id: number;
   nome: string;
@@ -63,6 +74,8 @@ export interface Movimentacao {
   item?: { id: number; nome: string; unidade_medida: string };
   user?: { id: number; name: string };
   nota_fiscal?: { id: number; numero: string } | null;
+  clinica_id?: number | null;
+  clinica?: ClinicaResumo;
   reserva_id?: number | null;
   auditoria_id?: number | null;
   movimentacao_estornada_id?: number | null;
@@ -77,6 +90,8 @@ export interface Reserva {
   item_id: number;
   item?: { id: number; nome: string; unidade_medida: string };
   solicitante: string;
+  clinica_id?: number | null;
+  clinica?: ClinicaResumo;
   quantidade: number;
   status: 'reservado' | 'entregue' | 'cancelado';
   observacao?: string | null;

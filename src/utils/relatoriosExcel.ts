@@ -417,8 +417,10 @@ function createZipStore(files: { name: string; content: string }[]): Uint8Array 
   return out;
 }
 
-export function baixarPlanilhaXlsx(nomeArquivo: string, spec: ExcelSheetSpec) {
-  const safeSheetName = xmlEscape(spec.sheetName.slice(0, 31));
+/** Uma aba por spec, na ordem dada. Nomes de aba têm no máximo 31 caracteres no Excel. */
+export function baixarPlanilhaXlsx(nomeArquivo: string, spec: ExcelSheetSpec | ExcelSheetSpec[]) {
+  const specs = Array.isArray(spec) ? spec : [spec];
+  const nomesAbas = specs.map((sp) => xmlEscape(sp.sheetName.slice(0, 31)));
   const files = [
     {
       name: '[Content_Types].xml',
@@ -427,7 +429,7 @@ export function baixarPlanilhaXlsx(nomeArquivo: string, spec: ExcelSheetSpec) {
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+${specs.map((_, i) => `  <Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('\n')}
   <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>`,
     },
@@ -443,7 +445,7 @@ export function baixarPlanilhaXlsx(nomeArquivo: string, spec: ExcelSheetSpec) {
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <sheets>
-    <sheet name="${safeSheetName}" sheetId="1" r:id="rId1"/>
+${nomesAbas.map((nome, i) => `    <sheet name="${nome}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('\n')}
   </sheets>
 </workbook>`,
     },
@@ -451,18 +453,15 @@ export function baixarPlanilhaXlsx(nomeArquivo: string, spec: ExcelSheetSpec) {
       name: 'xl/_rels/workbook.xml.rels',
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+${specs.map((_, i) => `  <Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('\n')}
+  <Relationship Id="rId${specs.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`,
     },
     {
       name: 'xl/styles.xml',
       content: buildStylesXml(),
     },
-    {
-      name: 'xl/worksheets/sheet1.xml',
-      content: buildSheetXml(spec),
-    },
+    ...specs.map((sp, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, content: buildSheetXml(sp) })),
   ];
 
   const zipBytes = createZipStore(files);
@@ -718,6 +717,7 @@ export function exportarPlanilhaFechamentoMensal(payload: {
     notas_fiscais: number;
   };
   itens: any[];
+  por_clinica?: LinhaConsumoClinica[];
 }) {
   const totalCols = 11;
   const { mes, periodo, itens } = payload;
@@ -894,13 +894,89 @@ export function exportarPlanilhaFechamentoMensal(payload: {
 
   const lastDataRow = Math.max(7, 6 + itens.length);
 
-  baixarPlanilhaXlsx(`fechamento_mensal_estoque_ti_${mes}.xlsx`, {
-    sheetName: `Fechamento ${mes}`,
-    colWidths: [9, 38, 25, 10, 16, 16, 19, 19, 21, 16, 22],
-    rows,
-    merges,
-    freezeRow: 6,
-    autoFilterRef: `A6:K${lastDataRow}`,
-    landscape: true,
-  });
+  baixarPlanilhaXlsx(`fechamento_mensal_estoque_ti_${mes}.xlsx`, [
+    {
+      sheetName: `Fechamento ${mes}`,
+      colWidths: [9, 38, 25, 10, 16, 16, 19, 19, 21, 16, 22],
+      rows,
+      merges,
+      freezeRow: 6,
+      autoFilterRef: `A6:K${lastDataRow}`,
+      landscape: true,
+    },
+    abaConsumoPorClinica(payload.por_clinica ?? [], competenciaBr, periodoBr),
+  ]);
+}
+
+export interface LinhaConsumoClinica {
+  clinica_id: number | null;
+  clinica: string;
+  item_id: number;
+  item: string;
+  unidade_medida: string;
+  quantidade: number;
+}
+
+/** Aba "Por clínica": quantidade baixada no mês por clínica e item, com subtotal por clínica. */
+function abaConsumoPorClinica(linhas: LinhaConsumoClinica[], competenciaBr: string, periodoBr: string): ExcelSheetSpec {
+  const totalCols = 4;
+  const rows: (ExcelCell | null)[][] = [
+    padRow([{ v: `CONSUMO POR CLÍNICA (${competenciaBr})`, s: 'title' }], totalCols, 'title'),
+    padRow(
+      [{ v: `Período: ${periodoBr}   |   Uso e transferência, sem estornos   |   Emitido em: ${dataHoraAtualBr()}`, s: 'subtitle' }],
+      totalCols,
+      'subtitle',
+    ),
+    [],
+    [
+      { v: 'Clínica / Local', s: 'header' },
+      { v: 'Item', s: 'header' },
+      { v: 'Un.', s: 'headerCenter' },
+      { v: 'Quantidade', s: 'headerRight' },
+    ],
+  ];
+  const merges = ['A1:D1', 'A2:D2'];
+
+  if (linhas.length === 0) {
+    rows.push(padRow([{ v: 'Nenhuma baixa no mês.', s: 'emptyRow' }], totalCols, 'emptyRow'));
+    merges.push(`A5:D5`);
+  }
+
+  // A API já devolve as linhas agrupadas por clínica (Sede, demais por nome, "Não informada").
+  const grupos = new Map<string, LinhaConsumoClinica[]>();
+  for (const l of linhas) {
+    const chave = `${l.clinica_id ?? 'sem'}`;
+    grupos.set(chave, [...(grupos.get(chave) ?? []), l]);
+  }
+
+  let alt = false;
+  for (const grupo of grupos.values()) {
+    for (const l of grupo) {
+      rows.push([
+        { v: l.clinica, s: alt ? 'textAlt' : 'text' },
+        { v: l.item, s: alt ? 'textAlt' : 'text' },
+        { v: l.unidade_medida, s: alt ? 'textCenterAlt' : 'textCenter' },
+        { v: l.quantidade, t: 'n', s: alt ? 'intAlt' : 'int' },
+      ]);
+      alt = !alt;
+    }
+    rows.push([
+      { v: `Subtotal — ${grupo[0].clinica}`, s: 'totalLabel' },
+      { v: `${grupo.length} item(ns)`, s: 'totalLabel' },
+      { v: '', s: 'totalLabel' },
+      { v: grupo.reduce((acc, l) => acc + l.quantidade, 0), t: 'n', s: 'totalInt' },
+    ]);
+  }
+
+  if (linhas.length > 0) {
+    rows.push([]);
+    rows.push([
+      { v: 'TOTAL GERAL', s: 'totalLabel' },
+      { v: `${grupos.size} clínica(s)`, s: 'totalLabel' },
+      { v: '', s: 'totalLabel' },
+      { v: linhas.reduce((acc, l) => acc + l.quantidade, 0), t: 'n', s: 'totalInt' },
+    ]);
+  }
+
+  return { sheetName: 'Por clínica', colWidths: [34, 40, 8, 14], rows, merges, freezeRow: 4 };
 }
