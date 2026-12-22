@@ -61,7 +61,7 @@ const textoSemPessoa = (eq: Equipamento) => {
   return eq.status === 'em_uso' ? 'Uso do setor' : '—';
 };
 
-export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean }) {
+export function EquipamentosView() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
@@ -282,18 +282,16 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
           >
             ⬇ Exportar Planilha (.xlsx)
           </button>
-          {podeGerir && (
-            <button
-              type="button"
-              onClick={() => {
-                setAviso('');
-                setImportando(true);
-              }}
-              className="px-3.5 py-2 border border-[#2d3748] bg-[#0e1218] hover:border-[#d4a359] hover:text-[#d4a359] text-[#f1ede4] text-xs font-semibold transition-colors cursor-pointer"
-            >
-              ⬆ Importar Planilha (.xlsx)
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setAviso('');
+              setImportando(true);
+            }}
+            className="px-3.5 py-2 border border-[#2d3748] bg-[#0e1218] hover:border-[#d4a359] hover:text-[#d4a359] text-[#f1ede4] text-xs font-semibold transition-colors cursor-pointer"
+          >
+            ⬆ Importar Planilha (.xlsx)
+          </button>
           <button
             type="button"
             onClick={() => abrirModal(null)}
@@ -506,18 +504,16 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
                       >
                         Editar / Transferir
                       </button>
-                      {podeGerir && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            removerEquipamento.reset();
-                            setExcluindo(eq);
-                          }}
-                          className="px-2.5 py-1 border border-[#2d3748] bg-[#090b0f] hover:border-[#f87171] hover:text-[#f87171] text-xs text-[#949ba6] transition-colors cursor-pointer"
-                        >
-                          Excluir
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          removerEquipamento.reset();
+                          setExcluindo(eq);
+                        }}
+                        className="px-2.5 py-1 border border-[#2d3748] bg-[#090b0f] hover:border-[#f87171] hover:text-[#f87171] text-xs text-[#949ba6] transition-colors cursor-pointer"
+                      >
+                        Excluir
+                      </button>
                     </td>
                   </tr>
                 );

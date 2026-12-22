@@ -66,13 +66,7 @@ function salvarEstadoLista(state: CustomListaState) {
   }
 }
 
-export function HistoricoView({
-  podeGerir = false,
-  ehAdmin = false,
-}: {
-  podeGerir?: boolean;
-  ehAdmin?: boolean;
-}) {
+export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
   const qc = useQueryClient();
   const [tipo, setTipo] = useState('');
   const [clinicaFiltro, setClinicaFiltro] = useState('');
@@ -398,35 +392,31 @@ export function HistoricoView({
         <h1 className="text-3xl font-bold text-[#f1ede4]">Histórico</h1>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {podeGerir && (
-            <>
-              <button
-                type="button"
-                disabled={exportando}
-                onClick={abrirOuExportarListaCompras}
-                className="px-3.5 py-2 border border-[#d4a359]/50 bg-[#d4a359]/10 hover:bg-[#d4a359] hover:text-[#090b0f] text-[#d4a359] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {ehAdmin ? '🛒 Lista de Compras (.xlsx)' : '⬇ Lista de Compras (.xlsx)'}
-              </button>
-              <div className="flex items-center border border-[#2d3748] bg-[#0e1218]">
-                <input
-                  type="month"
-                  aria-label="Mês do fechamento"
-                  value={mesFechamento}
-                  onChange={(e) => setMesFechamento(e.target.value)}
-                  className="bg-transparent px-2.5 py-1.5 text-xs text-[#f1ede4] focus:outline-none border-r border-[#2d3748]"
-                />
-                <button
-                  type="button"
-                  disabled={exportando}
-                  onClick={exportarMensal}
-                  className="px-3.5 py-2 hover:bg-[#141922] hover:text-[#d4a359] text-[#f1ede4] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  ⬇ Fechamento Mensal (.xlsx)
-                </button>
-              </div>
-            </>
-          )}
+          <button
+            type="button"
+            disabled={exportando}
+            onClick={abrirOuExportarListaCompras}
+            className="px-3.5 py-2 border border-[#d4a359]/50 bg-[#d4a359]/10 hover:bg-[#d4a359] hover:text-[#090b0f] text-[#d4a359] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {ehAdmin ? '🛒 Lista de Compras (.xlsx)' : '⬇ Lista de Compras (.xlsx)'}
+          </button>
+          <div className="flex items-center border border-[#2d3748] bg-[#0e1218]">
+            <input
+              type="month"
+              aria-label="Mês do fechamento"
+              value={mesFechamento}
+              onChange={(e) => setMesFechamento(e.target.value)}
+              className="bg-transparent px-2.5 py-1.5 text-xs text-[#f1ede4] focus:outline-none border-r border-[#2d3748]"
+            />
+            <button
+              type="button"
+              disabled={exportando}
+              onClick={exportarMensal}
+              className="px-3.5 py-2 hover:bg-[#141922] hover:text-[#d4a359] text-[#f1ede4] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              ⬇ Fechamento Mensal (.xlsx)
+            </button>
+          </div>
 
           <input
             type="search"
@@ -493,27 +483,27 @@ export function HistoricoView({
               <th className="py-3 px-4">Usuário</th>
               <th className="py-3 px-4">Clínica</th>
               <th className="py-3 px-4">Destino / Obs.</th>
-              {podeGerir && <th className="py-3 px-4 text-right">Ação</th>}
+              <th className="py-3 px-4 text-right">Ação</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1f2633]">
             {falhouHistorico && (
               <tr>
-                <td colSpan={podeGerir ? 9 : 8} className="p-8 text-center text-xs text-[#f87171]">
+                <td colSpan={9} className="p-8 text-center text-xs text-[#f87171]">
                   Não foi possível carregar o histórico. Verifique a conexão e tente novamente.
                 </td>
               </tr>
             )}
             {!data && !falhouHistorico && (
               <tr>
-                <td colSpan={podeGerir ? 9 : 8} className="p-8 text-center text-xs text-[#5e6673]">
+                <td colSpan={9} className="p-8 text-center text-xs text-[#5e6673]">
                   Carregando...
                 </td>
               </tr>
             )}
             {data?.length === 0 && (
               <tr>
-                <td colSpan={podeGerir ? 9 : 8} className="p-8 text-center text-xs text-[#5e6673]">
+                <td colSpan={9} className="p-8 text-center text-xs text-[#5e6673]">
                   Nenhuma movimentação encontrada.
                 </td>
               </tr>
@@ -537,7 +527,7 @@ export function HistoricoView({
                 dot: 'bg-[#5e6673]',
               };
               const podeEstornarLinha =
-                podeGerir && (m.tipo === 'entrada' || m.tipo === 'saida') && !m.estornada;
+                (m.tipo === 'entrada' || m.tipo === 'saida') && !m.estornada;
 
               return (
                 <tr key={m.id} className="hover:bg-[#141922] transition-colors">
@@ -566,67 +556,65 @@ export function HistoricoView({
                   <td className="py-3 px-4 text-xs text-[#949ba6]">
                     {[m.destino, m.justificativa].filter(Boolean).join(' — ') || '—'}
                   </td>
-                  {podeGerir && (
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      {m.estornada ? (
-                        <span className="text-[11px] text-[#5e6673]">Estornado</span>
-                      ) : podeEstornarLinha ? (
-                        estornandoId === m.id ? (
-                          <form
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              estornar.mutate({
-                                movimentacao_id: m.id,
-                                justificativa: justificativaEstorno,
-                              });
-                            }}
-                            className="flex items-center justify-end gap-1.5"
+                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                    {m.estornada ? (
+                      <span className="text-[11px] text-[#5e6673]">Estornado</span>
+                    ) : podeEstornarLinha ? (
+                      estornandoId === m.id ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            estornar.mutate({
+                              movimentacao_id: m.id,
+                              justificativa: justificativaEstorno,
+                            });
+                          }}
+                          className="flex items-center justify-end gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            required
+                            minLength={10}
+                            placeholder="Motivo do estorno (mín. 10 letras)"
+                            value={justificativaEstorno}
+                            onChange={(e) => setJustificativaEstorno(e.target.value)}
+                            className="w-56 border border-[#2d3748] bg-[#090b0f] px-2.5 py-1 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={estornar.isPending}
+                            className="px-2.5 py-1 bg-[#f87171] hover:bg-[#ef4444] text-[#090b0f] font-semibold text-xs cursor-pointer disabled:opacity-50"
                           >
-                            <input
-                              type="text"
-                              required
-                              minLength={10}
-                              placeholder="Motivo do estorno (mín. 10 letras)"
-                              value={justificativaEstorno}
-                              onChange={(e) => setJustificativaEstorno(e.target.value)}
-                              className="w-56 border border-[#2d3748] bg-[#090b0f] px-2.5 py-1 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
-                            />
-                            <button
-                              type="submit"
-                              disabled={estornar.isPending}
-                              className="px-2.5 py-1 bg-[#f87171] hover:bg-[#ef4444] text-[#090b0f] font-semibold text-xs cursor-pointer disabled:opacity-50"
-                            >
-                              Confirmar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEstornandoId(null);
-                                setJustificativaEstorno('');
-                              }}
-                              className="px-2 py-1 border border-[#2d3748] bg-[#090b0f] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"
-                            >
-                              ✕
-                            </button>
-                          </form>
-                        ) : (
+                            Confirmar
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
-                              setEstornandoId(m.id);
+                              setEstornandoId(null);
                               setJustificativaEstorno('');
-                              setErro('');
                             }}
-                            className="px-2.5 py-1 border border-[#2d3748] bg-[#090b0f] hover:border-[#f87171] hover:text-[#f87171] text-xs text-[#949ba6] transition-colors cursor-pointer"
+                            className="px-2 py-1 border border-[#2d3748] bg-[#090b0f] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"
                           >
-                            Estornar
+                            ✕
                           </button>
-                        )
+                        </form>
                       ) : (
-                        <span className="text-xs text-[#5e6673]">—</span>
-                      )}
-                    </td>
-                  )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEstornandoId(m.id);
+                            setJustificativaEstorno('');
+                            setErro('');
+                          }}
+                          className="px-2.5 py-1 border border-[#2d3748] bg-[#090b0f] hover:border-[#f87171] hover:text-[#f87171] text-xs text-[#949ba6] transition-colors cursor-pointer"
+                        >
+                          Estornar
+                        </button>
+                      )
+                    ) : (
+                      <span className="text-xs text-[#5e6673]">—</span>
+                    )}
+                  </td>
                 </tr>
               );
             })}
