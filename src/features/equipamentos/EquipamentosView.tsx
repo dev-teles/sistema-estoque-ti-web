@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, buscarTodasPaginas, mensagemDeErro } from '../../services/api';
+import { useClinicas } from '../../hooks/useClinicas';
+import { SeletorClinica } from '../clinicas/SeletorClinica';
 import { listarSetores, registrarSetor } from '../../utils/alocacao';
 import { hojeLocalIso } from '../../utils/format';
 import { baixarPlanilhaXlsx } from '../../utils/relatoriosExcel';
@@ -51,6 +53,9 @@ const STATUS_CONFIG: Record<StatusEquipamento, { label: string; cor: string; dot
 
 const SEM_SETOR = 'Sem setor';
 
+/** Equipamento numa clínica: não tem setor do prédio, e a pessoa é a supervisora. */
+const naClinica = (eq: Equipamento) => !!eq.clinica && !eq.clinica.sede;
+
 /** Mesma regra do filtro "sem_responsavel" da API. */
 const semResponsavel = (eq: Pick<Equipamento, 'pessoa' | 'status' | 'tipo' | 'setor'>) =>
   !eq.pessoa && eq.status === 'em_uso' && (eq.tipo === 'notebook' || eq.setor === SEM_SETOR);
@@ -58,7 +63,14 @@ const semResponsavel = (eq: Pick<Equipamento, 'pessoa' | 'status' | 'tipo' | 'se
 /** Texto exibido quando não há pessoa vinculada. */
 const textoSemPessoa = (eq: Equipamento) => {
   if (semResponsavel(eq)) return 'Sem responsável';
-  return eq.status === 'em_uso' ? 'Uso do setor' : '—';
+  if (eq.status !== 'em_uso') return '—';
+  return naClinica(eq) ? 'Uso da clínica' : 'Uso do setor';
+};
+
+/** Pessoa (na Sede) ou supervisora (numa clínica), como aparece na lista e na planilha. */
+const textoPessoa = (eq: Equipamento) => {
+  if (!eq.pessoa) return textoSemPessoa(eq);
+  return naClinica(eq) ? `Supervisora: ${eq.pessoa}` : eq.pessoa;
 };
 
 export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean }) {
@@ -66,6 +78,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
   const [search, setSearch] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
   const [filtroSetor, setFiltroSetor] = useState('');
+  const [filtroLocal, setFiltroLocal] = useState('');
   const [filtroStatus, setFiltroStatus] = useState('');
   const [soSemResponsavel, setSoSemResponsavel] = useState(false);
 
@@ -76,6 +89,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
   const [modelo, setModelo] = useState('');
   const [numeroSerie, setNumeroSerie] = useState('');
   const [patrimonio, setPatrimonio] = useState('');
+  const [clinicaId, setClinicaId] = useState('');
   const [setor, setSetor] = useState('');
   const [pessoa, setPessoa] = useState('');
   const [status, setStatus] = useState<StatusEquipamento>('em_uso');
@@ -90,11 +104,12 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
   const [aviso, setAviso] = useState('');
 
   const { data: equipamentos = [], isLoading, isError } = useQuery({
-    queryKey: ['equipamentos', search, filtroTipo, filtroSetor, filtroStatus, soSemResponsavel],
+    queryKey: ['equipamentos', search, filtroTipo, filtroLocal, filtroSetor, filtroStatus, soSemResponsavel],
     queryFn: () =>
       buscarTodasPaginas<Equipamento>('/equipamentos', {
         search: search || undefined,
         tipo: filtroTipo || undefined,
+        clinica_id: filtroLocal || undefined,
         setor: filtroSetor || undefined,
         status: filtroStatus || undefined,
         sem_responsavel: soSemResponsavel ? 1 : undefined,
@@ -107,6 +122,17 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
       (await api.get<{ setores: string[] }>('/equipamentos', { params: { per_page: 1 } })).data.setores,
   });
 
+  // Filtro: todas as clínicas, inclusive desativadas (ainda podem ter equipamentos).
+  const { data: todasClinicas = [] } = useClinicas(true);
+  const filtroEmClinica = todasClinicas.some((c) => String(c.id) === filtroLocal && !c.sede);
+
+  // Formulário: setor do prédio só na Sede (ou enquanto nenhum local foi escolhido); numa clínica, supervisora.
+  const { data: clinicasAtivas = [] } = useClinicas();
+  const localDoForm =
+    clinicasAtivas.find((c) => String(c.id) === clinicaId) ??
+    (editando?.clinica && String(editando.clinica.id) === clinicaId ? editando.clinica : undefined);
+  const formNaSede = !clinicaId || !!localDoForm?.sede;
+
   const setoresExistentes = Array.from(
     new Set([...listarSetores(), ...setores]),
   ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -117,6 +143,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
     setModelo(eq?.modelo ?? '');
     setNumeroSerie(eq?.numero_serie ?? '');
     setPatrimonio(eq?.patrimonio ?? '');
+    setClinicaId(eq?.clinica_id ? String(eq.clinica_id) : '');
     setSetor(eq?.setor ?? '');
     setPessoa(eq?.pessoa ?? '');
     setStatus(eq?.status ?? 'em_uso');
@@ -130,7 +157,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
       if (!/^\d{4}$/.test(patrimonio.trim())) {
         throw new Error('O número de patrimônio deve ter exatamente 4 dígitos (ex: 2136).');
       }
-      if (setor.trim()) {
+      if (formNaSede && setor.trim()) {
         registrarSetor(setor);
       }
       const payload = {
@@ -138,7 +165,8 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
         modelo: modelo.trim(),
         patrimonio: patrimonio.trim(),
         numero_serie: numeroSerie.trim() || null,
-        setor: setor.trim(),
+        clinica_id: Number(clinicaId),
+        setor: formNaSede ? setor.trim() : null,
         pessoa: pessoa.trim() || null,
         status,
         observacao: observacao.trim() || null,
@@ -173,10 +201,10 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
 
   const exportarExcel = () => {
     const hoje = hojeLocalIso();
-    const totalCols = 8;
+    const totalCols = 9;
     const rows: any[][] = [
       [
-        { v: 'SISTEMA DE GESTÃO DE ESTOQUE DE TI — EQUIPAMENTOS POR SETOR E PESSOA', s: 'title' },
+        { v: 'SISTEMA DE GESTÃO DE ESTOQUE DE TI — EQUIPAMENTOS POR LOCAL, SETOR E PESSOA', s: 'title' },
         ...Array(totalCols - 1).fill({ v: '', s: 'title' }),
       ],
       [
@@ -195,6 +223,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
         { v: 'DISPONÍVEL / MANUT.', s: 'kpiLabel' },
         null,
         null,
+        null,
       ],
       [
         { v: equipamentos.length, t: 'n', s: 'kpiValueInt' },
@@ -209,6 +238,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
         },
         null,
         null,
+        null,
       ],
       [],
       [
@@ -216,8 +246,9 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
         { v: 'Equipamento / Modelo', s: 'header' },
         { v: 'Patrimônio', s: 'headerCenter' },
         { v: 'Número de Série', s: 'header' },
+        { v: 'Local', s: 'header' },
         { v: 'Setor', s: 'header' },
-        { v: 'Pessoa Responsável', s: 'header' },
+        { v: 'Pessoa / Supervisora', s: 'header' },
         { v: 'Status', s: 'headerCenter' },
         { v: 'Observação', s: 'header' },
       ],
@@ -238,20 +269,21 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
         { v: eq.modelo, s: alt ? 'textBoldAlt' : 'textBold' },
         { v: eq.patrimonio, s: alt ? 'textCenterAlt' : 'textCenter' },
         { v: eq.numero_serie || '—', s: alt ? 'textAlt' : 'text' },
-        { v: eq.setor, s: alt ? 'textBoldAlt' : 'textBold' },
-        { v: eq.pessoa || textoSemPessoa(eq), s: alt ? 'textAlt' : 'text' },
+        { v: eq.clinica?.nome ?? '—', s: alt ? 'textAlt' : 'text' },
+        { v: eq.setor || '—', s: alt ? 'textBoldAlt' : 'textBold' },
+        { v: textoPessoa(eq), s: alt ? 'textAlt' : 'text' },
         { v: STATUS_CONFIG[eq.status]?.label ?? eq.status, s: statusStyle },
         { v: eq.observacao || '', s: alt ? 'textAlt' : 'text' },
       ]);
     });
 
-    baixarPlanilhaXlsx(`equipamentos_setores_${hoje}.xlsx`, {
+    baixarPlanilhaXlsx(`equipamentos_${hoje}.xlsx`, {
       sheetName: 'Equipamentos',
-      colWidths: [15, 32, 15, 24, 22, 28, 18, 32],
+      colWidths: [15, 32, 15, 24, 24, 22, 30, 18, 32],
       rows,
-      merges: ['A1:H1', 'A2:H2', 'A3:B3', 'A4:B4'],
+      merges: ['A1:I1', 'A2:I2', 'A3:B3', 'A4:B4'],
       freezeRow: 6,
-      autoFilterRef: `A6:H${Math.max(7, 6 + equipamentos.length)}`,
+      autoFilterRef: `A6:I${Math.max(7, 6 + equipamentos.length)}`,
       landscape: true,
     });
   };
@@ -269,7 +301,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
         <div>
           <h1 className="text-3xl font-bold text-[#f1ede4]">Equipamentos (Patrimônio)</h1>
           <p className="text-xs text-[#949ba6] mt-1">
-            Controle de notebooks (por pessoa e setor) e impressoras (por setor) com patrimônio de 4 dígitos.
+            Notebooks, impressoras e outros com patrimônio de 4 dígitos: na Sede por setor e pessoa, nas clínicas por supervisora.
           </p>
         </div>
 
@@ -330,7 +362,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
           <p className="text-2xl font-bold text-[#d4a359] mt-1">{totalImpressoras}</p>
         </div>
         <div className="p-4">
-          <span className="text-xs text-[#949ba6]">Em uso nos setores</span>
+          <span className="text-xs text-[#949ba6]">Em uso</span>
           <p className="text-2xl font-bold text-[#34d399] mt-1">{totalEmUso}</p>
           {totalSemSetor > 0 && <p className="text-[11px] text-[#e5a93c]">+ {totalSemSetor} sem setor</p>}
         </div>
@@ -341,75 +373,96 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
       </div>
 
       {/* Filtros */}
-      <div className="bg-[#0e1218] p-3.5 border border-[#1f2633] grid grid-cols-1 md:grid-cols-12 gap-3">
-        <div className="md:col-span-12 lg:col-span-4">
-          <input
-            type="search"
-            aria-label="Buscar equipamento"
-            placeholder="Buscar por patrimônio (ex: 2136), pessoa, setor, modelo ou nº de série..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full border border-[#2d3748] bg-[#090b0f] px-3.5 py-2 text-sm text-[#f1ede4] placeholder:text-[#5e6673] focus:outline-none focus:border-[#d4a359]"
-          />
-        </div>
+      <div className="bg-[#0e1218] p-3.5 border border-[#1f2633] space-y-3">
+        <input
+          type="search"
+          aria-label="Buscar equipamento"
+          placeholder="Buscar por patrimônio (ex: 2136), pessoa, supervisora, setor, clínica, modelo ou nº de série..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full border border-[#2d3748] bg-[#090b0f] px-3.5 py-2 text-sm text-[#f1ede4] placeholder:text-[#5e6673] focus:outline-none focus:border-[#d4a359]"
+        />
 
-        <div className="md:col-span-3 lg:col-span-2">
-          <select
-            aria-label="Filtrar por tipo"
-            value={filtroTipo}
-            onChange={(e) => setFiltroTipo(e.target.value)}
-            className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <div>
+            <select
+              aria-label="Filtrar por tipo"
+              value={filtroTipo}
+              onChange={(e) => setFiltroTipo(e.target.value)}
+              className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+            >
+              <option value="">Todos os tipos</option>
+              <option value="notebook">Notebooks</option>
+              <option value="impressora">Impressoras</option>
+              <option value="outro">Outros</option>
+            </select>
+          </div>
+
+          <div>
+            <select
+              aria-label="Filtrar por local"
+              value={filtroLocal}
+              onChange={(e) => {
+                setFiltroLocal(e.target.value);
+                // Clínica não tem setor do prédio.
+                if (todasClinicas.some((c) => String(c.id) === e.target.value && !c.sede)) setFiltroSetor('');
+              }}
+              className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+            >
+              <option value="">Todos os locais</option>
+              {todasClinicas.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.ativa ? c.nome : `${c.nome} (desativada)`}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <select
+              aria-label="Filtrar por setor"
+              value={filtroSetor}
+              disabled={filtroEmClinica}
+              onChange={(e) => setFiltroSetor(e.target.value)}
+              className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359] disabled:opacity-40"
+            >
+              <option value="">Todos os setores</option>
+              {setores.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <select
+              aria-label="Filtrar por status"
+              value={filtroStatus}
+              onChange={(e) => setFiltroStatus(e.target.value)}
+              className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+            >
+              <option value="">Todos os status</option>
+              <option value="em_uso">Em uso</option>
+              <option value="disponivel">Disponível (TI)</option>
+              <option value="manutencao">Manutenção</option>
+              <option value="baixado">Baixado</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={soSemResponsavel}
+            onClick={() => setSoSemResponsavel((v) => !v)}
+            className={`col-span-2 md:col-span-1 border px-3 py-2 text-sm whitespace-nowrap transition-colors cursor-pointer ${
+              soSemResponsavel
+                ? 'border-[#e5a93c] bg-[#e5a93c]/10 text-[#e5a93c]'
+                : 'border-[#2d3748] bg-[#090b0f] text-[#949ba6] hover:text-[#f1ede4]'
+            }`}
           >
-            <option value="">Todos os tipos</option>
-            <option value="notebook">Notebooks</option>
-            <option value="impressora">Impressoras</option>
-            <option value="outro">Outros</option>
-          </select>
+            Sem responsável
+          </button>
         </div>
-
-        <div className="md:col-span-3 lg:col-span-2">
-          <select
-            aria-label="Filtrar por setor"
-            value={filtroSetor}
-            onChange={(e) => setFiltroSetor(e.target.value)}
-            className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
-          >
-            <option value="">Todos os setores</option>
-            {setores.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="md:col-span-3 lg:col-span-2">
-          <select
-            aria-label="Filtrar por status"
-            value={filtroStatus}
-            onChange={(e) => setFiltroStatus(e.target.value)}
-            className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
-          >
-            <option value="">Todos os status</option>
-            <option value="em_uso">Em uso</option>
-            <option value="disponivel">Disponível (TI)</option>
-            <option value="manutencao">Manutenção</option>
-            <option value="baixado">Baixado</option>
-          </select>
-        </div>
-
-        <button
-          type="button"
-          aria-pressed={soSemResponsavel}
-          onClick={() => setSoSemResponsavel((v) => !v)}
-          className={`md:col-span-3 lg:col-span-2 border px-3 py-2 text-sm whitespace-nowrap transition-colors cursor-pointer ${
-            soSemResponsavel
-              ? 'border-[#e5a93c] bg-[#e5a93c]/10 text-[#e5a93c]'
-              : 'border-[#2d3748] bg-[#090b0f] text-[#949ba6] hover:text-[#f1ede4]'
-          }`}
-        >
-          Sem responsável
-        </button>
       </div>
 
       {/* Tabela */}
@@ -420,8 +473,9 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
               <th className="py-3 px-2 xl:px-4">Tipo</th>
               <th className="py-3 px-2 xl:px-4">Equipamento / Modelo</th>
               <th className="py-3 px-2 xl:px-4">Patrimônio</th>
+              <th className="py-3 px-2 xl:px-4">Local</th>
               <th className="py-3 px-2 xl:px-4">Setor</th>
-              <th className="py-3 px-2 xl:px-4">Pessoa Responsável</th>
+              <th className="py-3 px-2 xl:px-4">Pessoa / Supervisora</th>
               <th className="py-3 px-2 xl:px-4">Status</th>
               <th className="md:sticky right-0 bg-[#090b0f] py-3 px-2 xl:px-4 text-right">Ações</th>
             </tr>
@@ -429,26 +483,26 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
           <tbody className="divide-y divide-[#1f2633]">
             {isLoading ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-xs text-[#5e6673]">
+                <td colSpan={8} className="p-8 text-center text-xs text-[#5e6673]">
                   Carregando...
                 </td>
               </tr>
             ) : isError ? (
               <tr>
-                <td colSpan={7} className="p-10 text-center text-xs text-[#f87171]">
+                <td colSpan={8} className="p-10 text-center text-xs text-[#f87171]">
                   Não foi possível carregar os equipamentos. Atualize a página para tentar de novo.
                 </td>
               </tr>
-            ) : equipamentos.length === 0 && (search || filtroTipo || filtroSetor || filtroStatus || soSemResponsavel) ? (
+            ) : equipamentos.length === 0 && (search || filtroTipo || filtroLocal || filtroSetor || filtroStatus || soSemResponsavel) ? (
               <tr>
-                <td colSpan={7} className="p-10 text-center text-xs text-[#5e6673]">
+                <td colSpan={8} className="p-10 text-center text-xs text-[#5e6673]">
                   Nenhum equipamento encontrado com esses filtros.
                 </td>
               </tr>
             ) : equipamentos.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-10 text-center text-xs text-[#5e6673]">
-                  Nenhum equipamento cadastrado ainda. Clique em "+ Novo Equipamento" para vincular notebooks e impressoras por setor, pessoa e número de série.
+                <td colSpan={8} className="p-10 text-center text-xs text-[#5e6673]">
+                  Nenhum equipamento cadastrado ainda. Clique em "+ Novo Equipamento" para vincular notebooks e impressoras por local, setor, pessoa e número de série.
                 </td>
               </tr>
             ) : (
@@ -476,14 +530,15 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
                     <td className="py-3.5 px-2 xl:px-4 font-mono text-sm font-bold text-[#d4a359] whitespace-nowrap">
                       {eq.patrimonio}
                     </td>
+                    <td className="py-3.5 px-2 xl:px-4 text-xs text-[#949ba6]">{eq.clinica?.nome ?? '—'}</td>
                     <td
-                      className={`py-3.5 px-2 xl:px-4 font-medium ${eq.setor === SEM_SETOR ? 'text-[#e5a93c]' : 'text-[#f1ede4]'}`}
+                      className={`py-3.5 px-2 xl:px-4 font-medium ${eq.setor === SEM_SETOR ? 'text-[#e5a93c]' : eq.setor ? 'text-[#f1ede4]' : 'text-[#5e6673]'}`}
                     >
-                      {eq.setor}
+                      {eq.setor || '—'}
                     </td>
                     <td className="py-3.5 px-2 xl:px-4 text-xs">
                       {eq.pessoa ? (
-                        <span className="text-[#f1ede4] font-medium">{eq.pessoa}</span>
+                        <span className="text-[#f1ede4] font-medium">{textoPessoa(eq)}</span>
                       ) : (
                         <span className={semResponsavel(eq) ? 'text-[#e5a93c]' : 'text-[#5e6673] italic'}>
                           {textoSemPessoa(eq)}
@@ -631,42 +686,71 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-[#949ba6] mb-1">Setor *</label>
-                <input
-                  type="text"
-                  required
-                  list="setores-equipamentos-list"
-                  placeholder="Ex: Financeiro, RH, TI..."
-                  value={setor}
-                  onChange={(e) => setSetor(e.target.value)}
-                  className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
-                />
-                <datalist id="setores-equipamentos-list">
-                  {setoresExistentes.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
-              </div>
+            <SeletorClinica
+              id="local-equipamento"
+              value={clinicaId}
+              obrigatorio
+              atual={editando?.clinica}
+              onChange={(id, clinica) => {
+                // Setor e pessoa são de um local; trocar de local começa do zero (numa clínica, sem setor).
+                setClinicaId(id);
+                if (clinica && !clinica.sede) setSetor('');
+                if (id !== clinicaId) setPessoa('');
+              }}
+            />
 
+            {formNaSede ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[#949ba6] mb-1">Setor *</label>
+                  <input
+                    type="text"
+                    required
+                    list="setores-equipamentos-list"
+                    placeholder="Ex: Financeiro, RH, TI..."
+                    value={setor}
+                    onChange={(e) => setSetor(e.target.value)}
+                    className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+                  />
+                  <datalist id="setores-equipamentos-list">
+                    {setoresExistentes.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-[#949ba6] mb-1">
+                    Pessoa <span className="text-[#5e6673]">(opcional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={
+                      tipo === 'impressora'
+                        ? 'Opcional (deixe vazio se for do setor)'
+                        : 'Nome do colaborador'
+                    }
+                    value={pessoa}
+                    onChange={(e) => setPessoa(e.target.value)}
+                    className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+                  />
+                </div>
+              </div>
+            ) : (
               <div>
-                <label className="block text-xs text-[#949ba6] mb-1">
-                  Pessoa <span className="text-[#5e6673]">(opcional)</span>
+                <label htmlFor="supervisora-equipamento" className="block text-xs text-[#949ba6] mb-1">
+                  Supervisora <span className="text-[#5e6673]">(opcional)</span>
                 </label>
                 <input
+                  id="supervisora-equipamento"
                   type="text"
-                  placeholder={
-                    tipo === 'impressora'
-                      ? 'Opcional (deixe vazio se for do setor)'
-                      : 'Nome do colaborador'
-                  }
+                  placeholder="Nome da supervisora (opcional)"
                   value={pessoa}
                   onChange={(e) => setPessoa(e.target.value)}
                   className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
                 />
               </div>
-            </div>
+            )}
 
             <div>
               <label className="block text-xs text-[#949ba6] mb-1">Observação (opcional)</label>
@@ -679,9 +763,10 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
               />
             </div>
 
-            {semResponsavel({ pessoa: pessoa.trim(), status, tipo, setor: setor.trim() }) && (
+            {semResponsavel({ pessoa: pessoa.trim(), status, tipo, setor: formNaSede ? setor.trim() : null }) && (
               <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
-                Sem pessoa informada: pode salvar, mas o equipamento aparecerá como "Sem responsável".
+                Sem {formNaSede ? 'pessoa' : 'supervisora'} informada: pode salvar, mas o equipamento aparecerá
+                como "Sem responsável".
               </div>
             )}
 

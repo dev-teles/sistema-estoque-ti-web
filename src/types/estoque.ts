@@ -119,10 +119,13 @@ export interface Equipamento {
   tipo: TipoEquipamento;
   item_id?: number | null;
   item?: { id: number; nome: string } | null;
+  /** Local: a Sede (com setor do prédio) ou uma clínica (só com a supervisora, em `pessoa`). */
+  clinica_id: number | null;
+  clinica?: { id: number; nome: string; sede: boolean } | null;
   modelo: string;
   patrimonio: string;
   numero_serie?: string | null;
-  setor: string;
+  setor: string | null;
   pessoa?: string | null;
   status: StatusEquipamento;
   observacao?: string | null;

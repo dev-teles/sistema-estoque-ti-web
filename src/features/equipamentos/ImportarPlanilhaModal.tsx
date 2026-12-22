@@ -77,7 +77,7 @@ export function ImportarPlanilhaModal({ onFechar, onImportado }: Props) {
 
         <div>
           <label htmlFor="arquivo-planilha" className="block text-xs text-[#949ba6] mb-1">
-            Arquivo .xlsx com as colunas Setor, Patrimônio e Equipamento
+            Arquivo .xlsx com as colunas Setor, Patrimônio e Equipamento (tudo entra na Sede Grupo RioMais)
           </label>
           <input
             id="arquivo-planilha"
