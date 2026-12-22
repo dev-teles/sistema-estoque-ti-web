@@ -7,7 +7,7 @@ import type { Clinica } from '../../types/estoque';
 const inputClass =
   'w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-xs text-[#f1ede4] placeholder:text-[#5e6673] focus:outline-none focus:border-[#d4a359]';
 
-/** Gestão das clínicas (admin e gestor): adicionar, renomear e ativar/desativar. Não há exclusão. */
+/** Gestão das clínicas (admin e Operador de TI): adicionar, renomear e ativar/desativar. Não há exclusão. */
 export function ClinicasModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const { data: clinicas, isLoading } = useClinicas(true);

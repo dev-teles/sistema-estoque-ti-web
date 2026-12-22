@@ -1,4 +1,5 @@
-export type Role = 'admin' | 'gestor' | 'operador';
+/** Admin ou Operador de TI. O Operador de TI é guardado como "gestor" (o antigo Gestor de TI). */
+export type Role = 'admin' | 'gestor';
 
 export interface Usuario {
   id: number;
