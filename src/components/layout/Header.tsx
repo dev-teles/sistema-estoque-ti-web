@@ -49,6 +49,7 @@ export function Header({
   const abas: { id: Aba; label: string; visivel: boolean }[] = [
     { id: 'inicio', label: 'Início', visivel: true },
     { id: 'estoque', label: 'Estoque e Itens', visivel: true },
+    { id: 'equipamentos', label: 'Equipamentos', visivel: true },
     { id: 'reservas', label: 'Retiradas', visivel: true },
     { id: 'historico', label: 'Histórico', visivel: true },
     { id: 'equipe', label: 'Equipe de TI', visivel: ehAdmin },
@@ -56,7 +57,7 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-30 bg-[#090b0f]/95 backdrop-blur-md border-b border-[#1f2633]">
-      <div className="max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 h-20 flex items-center justify-between gap-6">
+      <div className="max-w-[1360px] mx-auto px-5 sm:px-8 lg:px-12 h-20 flex items-center justify-between gap-4 xl:gap-6">
         <button
           type="button"
           onClick={() => onSelectAba('inicio')}
@@ -69,7 +70,7 @@ export function Header({
           />
         </button>
 
-        <nav className="flex items-center h-full overflow-x-auto no-scrollbar border-x border-[#1f2633]/60 px-2 sm:px-4">
+        <nav className="flex items-center h-full overflow-x-auto no-scrollbar border-x border-[#1f2633]/60 px-1 xl:px-4">
           {abas
             .filter((a) => a.visivel)
             .map((item) => {
@@ -79,7 +80,7 @@ export function Header({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectAba(item.id)}
-                  className={`relative h-20 px-4 sm:px-5 flex items-center text-sm whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`relative h-20 px-2 xl:px-5 flex items-center text-[13px] xl:text-sm whitespace-nowrap transition-colors cursor-pointer ${
                     ativo
                       ? 'text-[#f1ede4] font-semibold'
                       : 'text-[#949ba6] hover:text-[#f1ede4]'
@@ -95,7 +96,7 @@ export function Header({
         </nav>
 
         <div className="flex items-center gap-4 shrink-0">
-          <div className="text-right hidden md:block">
+          <div className="text-right hidden xl:block">
             <p className="text-xs font-semibold text-[#f1ede4] leading-tight">
               {user.name}
             </p>

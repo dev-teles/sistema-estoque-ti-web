@@ -95,3 +95,41 @@ export interface PaginatedResponse<T> {
     total: number;
   };
 }
+
+export type TipoEquipamento = 'notebook' | 'impressora' | 'outro';
+export type StatusEquipamento = 'em_uso' | 'disponivel' | 'manutencao' | 'baixado';
+
+export interface Equipamento {
+  id: number;
+  tipo: TipoEquipamento;
+  item_id?: number | null;
+  item?: { id: number; nome: string } | null;
+  modelo: string;
+  patrimonio: string;
+  numero_serie?: string | null;
+  setor: string;
+  pessoa?: string | null;
+  status: StatusEquipamento;
+  observacao?: string | null;
+  user?: { id: number; name: string } | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LinhaPlanilha {
+  local: string;
+  patrimonio: string | null;
+  modelo: string | null;
+  tipo: TipoEquipamento | null;
+  setor: string;
+  pessoa: string | null;
+  observacao: string | null;
+  motivo?: string;
+}
+
+export interface PreviaImportacao {
+  encontrados: number;
+  novos: LinhaPlanilha[];
+  ignorados: LinhaPlanilha[];
+  avisos: string[];
+}

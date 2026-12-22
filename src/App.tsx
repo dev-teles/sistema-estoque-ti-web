@@ -4,6 +4,7 @@ import { Header } from './components/layout/Header';
 import { LoginScreen } from './features/auth/LoginScreen';
 import { InicioView } from './features/estoque/InicioView';
 import { EstoqueView } from './features/estoque/EstoqueView';
+import { EquipamentosView } from './features/equipamentos/EquipamentosView';
 import { ReservasView } from './features/reservas/ReservasView';
 import { HistoricoView } from './features/relatorios/HistoricoView';
 import { EquipeView } from './features/relatorios/EquipeView';
@@ -40,6 +41,7 @@ export default function App() {
       <main className="max-w-[1360px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-8 flex-1">
         {aba === 'inicio' && <InicioView onNavigate={setAba} />}
         {aba === 'estoque' && <EstoqueView podeGerir={podeGerir} />}
+        {aba === 'equipamentos' && <EquipamentosView podeGerir={podeGerir} />}
         {aba === 'reservas' && <ReservasView />}
         {aba === 'historico' && <HistoricoView podeGerir={podeGerir} ehAdmin={ehAdmin} />}
         {aba === 'equipe' && ehAdmin && <EquipeView currentUserId={user.id} />}

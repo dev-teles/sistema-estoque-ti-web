@@ -27,17 +27,24 @@ api.interceptors.response.use(
 );
 
 /** Percorre todas as páginas (a API devolve no máximo 100 registros por vez). */
-export async function buscarTodasPaginas<T>(url: string): Promise<T[]> {
+export async function buscarTodasPaginas<T>(url: string, params: Record<string, unknown> = {}): Promise<T[]> {
   const itens: T[] = [];
   let pagina = 1;
   let ultima = 1;
   do {
-    const { data } = await api.get<PaginatedResponse<T>>(url, { params: { per_page: 100, page: pagina } });
+    const { data } = await api.get<PaginatedResponse<T>>(url, { params: { ...params, per_page: 100, page: pagina } });
     itens.push(...data.data);
     ultima = data.meta.last_page;
     pagina += 1;
   } while (pagina <= ultima);
   return itens;
+}
+
+/** Primeira mensagem de validação da API ou, na falta dela, a mensagem geral. */
+export function mensagemDeErro(err: any, padrao: string): string {
+  const errors = err?.response?.data?.errors;
+  const primeiro = errors ? (Object.values(errors).flat()[0] as string) : null;
+  return primeiro || err?.response?.data?.message || padrao;
 }
 
 export interface AuvoTarefa {
