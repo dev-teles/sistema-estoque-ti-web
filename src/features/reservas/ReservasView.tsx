@@ -3,8 +3,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Paginacao } from '../../components/ui/Paginacao';
 import { api, buscarTarefaAuvo, buscarTodasPaginas, mensagemDeErro } from '../../services/api';
 import { formatarData } from '../../utils/format';
-import { formatarVinculo, listarSetores, registrarSetor } from '../../utils/alocacao';
+import { formatarVinculo, lerVinculo, listarSetores, registrarSetor } from '../../utils/alocacao';
 import { SeletorClinica } from '../clinicas/SeletorClinica';
+import { BuscaItem } from './BuscaItem';
 import { useAceitaSetor, useClinicas } from '../../hooks/useClinicas';
 import type { ItemCatalogo, PaginatedResponse, Reserva } from '../../types/estoque';
 
@@ -31,10 +32,12 @@ export function ReservasView() {
   const naSede = aceitaSetor && !!clinicaId;
   const { data: clinicasAtivas } = useClinicas();
   const [entregando, setEntregando] = useState<Reserva | null>(null);
+  // Retirada pendente carregada no formulário para edição (null: formulário de nova reserva).
+  const [editando, setEditando] = useState<Reserva | null>(null);
   const [clinicaEntrega, setClinicaEntrega] = useState('');
   const [erroEntrega, setErroEntrega] = useState('');
 
-  const { data: catalogo } = useQuery({
+  const { data: catalogo, isLoading: carregandoCatalogo } = useQuery({
     queryKey: ['catalogo-simples'],
     queryFn: () => buscarTodasPaginas<ItemCatalogo>('/catalogo'),
   });
@@ -78,6 +81,9 @@ export function ReservasView() {
       const nomeClinica = clinicasAtivas?.find((c) => String(c.id) === clinicaId)?.nome ?? '';
       const solicitanteFormatado =
         formatarVinculo(aceitaSetor, setorValido, pessoa) || (aceitaSetor ? '' : nomeClinica.slice(0, 150));
+      if (!itemId) {
+        throw new Error('Escolha o item.');
+      }
       if (!clinicaId) {
         throw new Error('Escolha a clínica ou a Sede.');
       }
@@ -90,15 +96,21 @@ export function ReservasView() {
       if (setorValido.trim()) {
         registrarSetor(setorValido);
       }
-      await api.post('/reservas', {
+      const dados = {
         item_id: Number(itemId),
         quantidade,
         solicitante: solicitanteFormatado,
         clinica_id: Number(clinicaId),
         observacao: formaRetirada,
-      });
+      };
+      if (editando) await api.put(`/reservas/${editando.id}`, dados);
+      else await api.post('/reservas', dados);
     },
     onSuccess: () => {
+      if (editando) {
+        setItemId('');
+        setEditando(null);
+      }
       qc.invalidateQueries({ queryKey: ['reservas'] });
       qc.invalidateQueries({ queryKey: ['estoque'] });
       qc.invalidateQueries({ queryKey: ['catalogo-simples'] });
@@ -113,7 +125,7 @@ export function ReservasView() {
       setQuantidade(1);
       setErro('');
     },
-    onError: (err: any) => setErro(mensagemDeErro(err, 'Erro ao reservar.')),
+    onError: (err: any) => setErro(mensagemDeErro(err, editando ? 'Erro ao salvar a retirada.' : 'Erro ao reservar.')),
   });
 
   const acaoReserva = useMutation({
@@ -121,7 +133,7 @@ export function ReservasView() {
     mutationFn: async ({ id, acao, clinica_id }: { id: number; acao: 'confirmar' | 'cancelar'; clinica_id?: number }) => {
       await api.post(`/reservas/${id}/${acao}`, clinica_id ? { clinica_id } : undefined);
     },
-    onSuccess: () => {
+    onSuccess: (_dados, vars) => {
       qc.invalidateQueries({ queryKey: ['reservas'] });
       qc.invalidateQueries({ queryKey: ['estoque'] });
       qc.invalidateQueries({ queryKey: ['catalogo-simples'] });
@@ -129,6 +141,8 @@ export function ReservasView() {
       qc.invalidateQueries({ queryKey: ['movimentacoes'] });
       setErro('');
       setEntregando(null);
+      // Retirada entregue ou cancelada não pode mais ser editada.
+      if (editando?.id === vars.id) limparFormulario();
     },
     onError: (err: any, vars) => {
       const msg = mensagemDeErro(err, 'Erro ao processar reserva.');
@@ -139,6 +153,37 @@ export function ReservasView() {
 
   // isMutating é síncrono: barra o clique duplo antes de o botão ser desabilitado.
   const semAcaoEmCurso = () => qc.isMutating({ mutationKey: ['acao-reserva'] }) === 0;
+
+  const limparFormulario = () => {
+    setEditando(null);
+    setItemId('');
+    setQuantidade(1);
+    setClinicaId('');
+    setSetor('');
+    setPessoa('');
+    setFormaRetirada('');
+    setTaskIdAuvo('');
+    setAvisoAuvo('');
+    setErro('');
+  };
+
+  /** Carrega a retirada pendente no formulário. Só aparece para quem ainda aguarda retirada. */
+  const iniciarEdicao = (r: Reserva) => {
+    const vinculo = lerVinculo(r.solicitante);
+    // Numa clínica sem supervisora, o solicitante gravado é o nome da própria clínica.
+    const pessoaGravada = r.clinica && vinculo.pessoa === r.clinica.nome ? '' : vinculo.pessoa;
+    setEditando(r);
+    setItemId(String(r.item_id));
+    setQuantidade(r.quantidade);
+    setClinicaId(r.clinica_id ? String(r.clinica_id) : '');
+    setSetor(vinculo.setor);
+    setPessoa(pessoaGravada);
+    setFormaRetirada(r.observacao === RETIRADA_TI || r.observacao === ENTREGA_CLINICA ? r.observacao : '');
+    setTaskIdAuvo('');
+    setAvisoAuvo('');
+    setErro('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const entregar = (r: Reserva) => {
     if (!semAcaoEmCurso()) return;
@@ -165,49 +210,36 @@ export function ReservasView() {
           className="lg:col-span-5 bg-[#0e1218] p-6 border border-[#1f2633] space-y-4 h-fit"
         >
           <h2 className="text-lg font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">
-            Nova Reserva
+            {editando ? 'Editar Retirada' : 'Nova Reserva'}
           </h2>
 
-          <div className="p-3 bg-[#090b0f] border border-[#1f2633] space-y-2">
-            <label className="block text-xs font-medium text-[#d4a359]">
-              Tarefa Auvo (opcional)
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Nº da tarefa"
-                value={taskIdAuvo}
-                onChange={(e) => setTaskIdAuvo(e.target.value)}
-                className="min-w-0 flex-1 border border-[#2d3748] bg-[#0e1218] px-3 py-1.5 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
-              />
-              <button
-                type="button"
-                onClick={buscarNoAuvo}
-                disabled={buscandoAuvo}
-                className="px-3.5 py-1.5 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer shrink-0 disabled:opacity-50"
-              >
-                {buscandoAuvo ? '...' : 'Buscar'}
-              </button>
+          {!editando && (
+            <div className="p-3 bg-[#090b0f] border border-[#1f2633] space-y-2">
+              <label className="block text-xs font-medium text-[#d4a359]">
+                Tarefa Auvo (opcional)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Nº da tarefa"
+                  value={taskIdAuvo}
+                  onChange={(e) => setTaskIdAuvo(e.target.value)}
+                  className="min-w-0 flex-1 border border-[#2d3748] bg-[#0e1218] px-3 py-1.5 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+                />
+                <button
+                  type="button"
+                  onClick={buscarNoAuvo}
+                  disabled={buscandoAuvo}
+                  className="px-3.5 py-1.5 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  {buscandoAuvo ? '...' : 'Buscar'}
+                </button>
+              </div>
+              {avisoAuvo && <p className={`text-xs ${auvoDemo ? 'text-[#e5a93c]' : 'text-[#34d399]'}`}>{avisoAuvo}</p>}
             </div>
-            {avisoAuvo && <p className={`text-xs ${auvoDemo ? 'text-[#e5a93c]' : 'text-[#34d399]'}`}>{avisoAuvo}</p>}
-          </div>
+          )}
 
-          <div>
-            <label className="block text-xs text-[#949ba6] mb-1">Item</label>
-            <select
-              required
-              value={itemId}
-              onChange={(e) => setItemId(e.target.value)}
-              className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
-            >
-              <option value="">Selecione...</option>
-              {catalogo?.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.nome} ({i.saldo_disponivel})
-                </option>
-              ))}
-            </select>
-          </div>
+          <BuscaItem itens={catalogo} value={itemId} onChange={setItemId} carregando={carregandoCatalogo} />
 
           <SeletorClinica
             id="clinica-reserva"
@@ -312,8 +344,24 @@ export function ReservasView() {
             disabled={criarReserva.isPending}
             className="w-full py-2.5 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors disabled:opacity-50"
           >
-            {criarReserva.isPending ? 'Reservando...' : 'Reservar'}
+            {editando
+              ? criarReserva.isPending
+                ? 'Salvando...'
+                : 'Salvar alterações'
+              : criarReserva.isPending
+                ? 'Reservando...'
+                : 'Reservar'}
           </button>
+          {editando && (
+            <button
+              type="button"
+              disabled={criarReserva.isPending}
+              onClick={limparFormulario}
+              className="w-full py-2 border border-[#2d3748] bg-[#090b0f] hover:border-[#949ba6] text-xs text-[#949ba6] cursor-pointer transition-colors disabled:opacity-50"
+            >
+              Cancelar edição
+            </button>
+          )}
         </form>
 
         {/* Lista de Reservas */}
@@ -336,7 +384,9 @@ export function ReservasView() {
               reservas.map((r) => (
                 <div
                   key={r.id}
-                  className="p-5 flex flex-wrap items-center justify-between gap-4 hover:bg-[#141922] transition-colors"
+                  className={`p-5 flex flex-wrap items-center justify-between gap-4 hover:bg-[#141922] transition-colors ${
+                    editando?.id === r.id ? 'border-l-2 border-[#d4a359] bg-[#141922]' : ''
+                  }`}
                 >
                   <div className="space-y-0.5 max-w-lg">
                     <p className="font-semibold text-sm text-[#f1ede4]">
@@ -355,6 +405,16 @@ export function ReservasView() {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    {r.status === 'reservado' && (
+                      <button
+                        type="button"
+                        disabled={acaoReserva.isPending || editando?.id === r.id}
+                        onClick={() => iniciarEdicao(r)}
+                        className="px-3 py-1.5 border border-[#d4a359]/40 bg-[#d4a359]/10 hover:bg-[#d4a359] hover:text-[#090b0f] text-xs font-semibold text-[#d4a359] transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {editando?.id === r.id ? 'Editando' : 'Editar'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={acaoReserva.isPending}
