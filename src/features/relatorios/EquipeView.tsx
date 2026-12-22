@@ -9,7 +9,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<Role>('operador');
+  const [role, setRole] = useState<Role>('gestor');
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
   const [msgReset, setMsgReset] = useState<{ id: number; texto: string; ok: boolean } | null>(null);
@@ -18,7 +18,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   const [usuarioEditando, setUsuarioEditando] = useState<Usuario | null>(null);
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
-  const [editRole, setEditRole] = useState<Role>('operador');
+  const [editRole, setEditRole] = useState<Role>('gestor');
   const [editPassword, setEditPassword] = useState('');
   const [erroEdicao, setErroEdicao] = useState('');
 
@@ -108,7 +108,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
       setName('');
       setEmail('');
       setPassword('');
-      setRole('operador');
+      setRole('gestor');
       setErro('');
       setSucesso('Conta criada com sucesso.');
     },
@@ -188,8 +188,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               onChange={(e) => setRole(e.target.value as Role)}
               className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
             >
-              <option value="operador">Operador de Suporte</option>
-              <option value="gestor">Gestor de TI</option>
+              <option value="gestor">Operador de TI</option>
               <option value="admin">Administrador</option>
             </select>
           </div>
@@ -267,11 +266,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
                         }
                         className="border border-[#d4a359]/40 bg-[#d4a359]/10 px-2 py-1 text-xs font-medium text-[#d4a359] focus:outline-none focus:border-[#d4a359] disabled:opacity-60"
                       >
-                        <option value="operador" className="bg-[#090b0f] text-[#f1ede4]">
-                          Operador de TI
-                        </option>
                         <option value="gestor" className="bg-[#090b0f] text-[#f1ede4]">
-                          Gestor de TI
+                          Operador de TI
                         </option>
                         <option value="admin" className="bg-[#090b0f] text-[#f1ede4]">
                           Admin TI
@@ -444,8 +440,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
                 onChange={(e) => setEditRole(e.target.value as Role)}
                 className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359] disabled:opacity-60"
               >
-                <option value="operador">Operador de Suporte</option>
-                <option value="gestor">Gestor de TI</option>
+                <option value="gestor">Operador de TI</option>
                 <option value="admin">Administrador</option>
               </select>
               {usuarioEditando.id === currentUserId && (
