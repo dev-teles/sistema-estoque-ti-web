@@ -5,6 +5,7 @@ import { api, buscarTarefaAuvo, buscarTodasPaginas, mensagemDeErro } from '../..
 import { formatarData } from '../../utils/format';
 import { formatarVinculo, listarSetores, registrarSetor } from '../../utils/alocacao';
 import { SeletorClinica } from '../clinicas/SeletorClinica';
+import { BuscaItem } from './BuscaItem';
 import { useAceitaSetor, useClinicas } from '../../hooks/useClinicas';
 import type { ItemCatalogo, PaginatedResponse, Reserva } from '../../types/estoque';
 
@@ -34,7 +35,7 @@ export function ReservasView() {
   const [clinicaEntrega, setClinicaEntrega] = useState('');
   const [erroEntrega, setErroEntrega] = useState('');
 
-  const { data: catalogo } = useQuery({
+  const { data: catalogo, isLoading: carregandoCatalogo } = useQuery({
     queryKey: ['catalogo-simples'],
     queryFn: () => buscarTodasPaginas<ItemCatalogo>('/catalogo'),
   });
@@ -78,6 +79,9 @@ export function ReservasView() {
       const nomeClinica = clinicasAtivas?.find((c) => String(c.id) === clinicaId)?.nome ?? '';
       const solicitanteFormatado =
         formatarVinculo(aceitaSetor, setorValido, pessoa) || (aceitaSetor ? '' : nomeClinica.slice(0, 150));
+      if (!itemId) {
+        throw new Error('Escolha o item.');
+      }
       if (!clinicaId) {
         throw new Error('Escolha a clínica ou a Sede.');
       }
@@ -192,22 +196,7 @@ export function ReservasView() {
             {avisoAuvo && <p className={`text-xs ${auvoDemo ? 'text-[#e5a93c]' : 'text-[#34d399]'}`}>{avisoAuvo}</p>}
           </div>
 
-          <div>
-            <label className="block text-xs text-[#949ba6] mb-1">Item</label>
-            <select
-              required
-              value={itemId}
-              onChange={(e) => setItemId(e.target.value)}
-              className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
-            >
-              <option value="">Selecione...</option>
-              {catalogo?.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.nome} ({i.saldo_disponivel})
-                </option>
-              ))}
-            </select>
-          </div>
+          <BuscaItem itens={catalogo} value={itemId} onChange={setItemId} carregando={carregandoCatalogo} />
 
           <SeletorClinica
             id="clinica-reserva"
