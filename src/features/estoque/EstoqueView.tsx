@@ -3,7 +3,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Paginacao } from '../../components/ui/Paginacao';
 import { api, buscarTarefaAuvo, buscarTodasPaginas, mensagemDeErro } from '../../services/api';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatarVinculoDestino, listarSetores, registrarSetor } from '../../utils/alocacao';
+import { formatarVinculo, listarSetores, registrarSetor } from '../../utils/alocacao';
+import { ClinicasModal } from '../clinicas/ClinicasModal';
+import { SeletorClinica } from '../clinicas/SeletorClinica';
+import { useAceitaSetor } from '../../hooks/useClinicas';
 import type { Categoria, ItemCatalogo, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
 
 export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
@@ -21,10 +24,13 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
   const [motivo, setMotivo] = useState<'consumo' | 'transferencia' | 'dano'>('consumo');
   const [taskIdAuvo, setTaskIdAuvo] = useState('');
   const [buscandoAuvo, setBuscandoAuvo] = useState(false);
+  const [clinicaId, setClinicaId] = useState('');
   const [setorDestino, setSetorDestino] = useState('');
   const [pessoaDestino, setPessoaDestino] = useState('');
   const [justificativa, setJustificativa] = useState('');
   const [msgErro, setMsgErro] = useState('');
+  const [modalClinicas, setModalClinicas] = useState(false);
+  const aceitaSetor = useAceitaSetor(clinicaId);
   const [auvoDemo, setAuvoDemo] = useState(false);
 
   const [modalNovoItem, setModalNovoItem] = useState(false);
@@ -50,6 +56,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
     setQuantidade(1);
     setMotivo('consumo');
     setTaskIdAuvo('');
+    setClinicaId('');
     setSetorDestino('');
     setPessoaDestino('');
     setJustificativa('');
@@ -142,17 +149,19 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
           justificativa: justificativa || undefined,
         });
       } else {
-        const destinoFormatado = formatarVinculoDestino(setorDestino, pessoaDestino);
-        if (motivo === 'transferencia' && !destinoFormatado) {
-          throw new Error('Informe ao menos o Setor (ou Pessoa) para a transferência.');
+        const setor = aceitaSetor ? setorDestino : '';
+        const destinoFormatado = formatarVinculo(aceitaSetor, setor, pessoaDestino);
+        if (motivo !== 'dano' && !clinicaId) {
+          throw new Error('Escolha a clínica ou a Sede.');
         }
-        if (setorDestino.trim()) {
-          registrarSetor(setorDestino);
+        if (setor.trim()) {
+          registrarSetor(setor);
         }
         await api.post('/estoque/saida', {
           item_id,
           quantidade,
           motivo,
+          clinica_id: Number(clinicaId) || undefined,
           destino: destinoFormatado || undefined,
           justificativa: justificativa || undefined,
         });
@@ -166,6 +175,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       setItemAcao(null);
       setQuantidade(1);
       setTaskIdAuvo('');
+      setClinicaId('');
       setSetorDestino('');
       setPessoaDestino('');
       setJustificativa('');
@@ -253,6 +263,13 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
 
         {podeGerir && (
           <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setModalClinicas(true)}
+              className="px-4 py-2 border border-[#2d3748] hover:border-[#d4a359] text-[#949ba6] hover:text-[#d4a359] text-xs cursor-pointer transition-colors"
+            >
+              Clínicas
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -420,7 +437,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       {/* Modal Entrada / Saída */}
       {itemAcao && (
         <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4">
+          <div className="bg-[#0e1218] max-w-md w-full max-h-[calc(100vh-2rem)] overflow-y-auto p-6 border border-[#2d3748] space-y-4">
             <div className="border-b border-[#1f2633] pb-3">
               <span className="text-xs font-semibold text-[#d4a359]">
                 {itemAcao.tipo === 'entrada' ? 'Entrada' : 'Saída'}
@@ -488,51 +505,60 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
                     <option value="dano">Defeito / Descarte</option>
                   </select>
                 </div>
+                <SeletorClinica
+                  id="clinica-saida"
+                  value={clinicaId}
+                  onChange={(id, clinica) => {
+                    setClinicaId(id);
+                    if (clinica && !clinica.sede) setSetorDestino('');
+                  }}
+                  obrigatorio={motivo !== 'dano'}
+                />
                 <div className="p-3 bg-[#090b0f] border border-[#1f2633] space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-[#d4a359]">
-                      Vincular a Setor / Pessoa {motivo === 'transferencia' ? '*' : ''}
+                  {aceitaSetor && (
+                    <span className="block text-xs font-medium text-[#d4a359]">
+                      Vincular a Setor / Pessoa <span className="text-[#5e6673]">(opcional)</span>
                     </span>
-                    <span className="text-[11px] text-[#5e6673]">
-                      Setor + Pessoa ou só Setor
-                    </span>
-                  </div>
+                  )}
+
+                  {aceitaSetor && (
+                    <div>
+                      <label className="block text-[11px] text-[#949ba6] mb-1">Setor</label>
+                      <input
+                        type="text"
+                        list="setores-estoque-list"
+                        value={setorDestino}
+                        onChange={(e) => setSetorDestino(e.target.value)}
+                        placeholder="Ex: Financeiro, RH, Recepção, TI..."
+                        className="w-full border border-[#2d3748] bg-[#0e1218] px-3 py-2 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+                      />
+                      <datalist id="setores-estoque-list">
+                        {listarSetores().map((s) => (
+                          <option key={s} value={s} />
+                        ))}
+                      </datalist>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-[11px] text-[#949ba6] mb-1">
-                      Setor {motivo === 'transferencia' && !pessoaDestino.trim() ? '*' : ''}
-                    </label>
-                    <input
-                      type="text"
-                      list="setores-estoque-list"
-                      value={setorDestino}
-                      onChange={(e) => setSetorDestino(e.target.value)}
-                      placeholder="Ex: Financeiro, RH, Recepção, TI..."
-                      className="w-full border border-[#2d3748] bg-[#0e1218] px-3 py-2 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
-                    />
-                    <datalist id="setores-estoque-list">
-                      {listarSetores().map((s) => (
-                        <option key={s} value={s} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] text-[#949ba6] mb-1">
-                      Pessoa <span className="text-[#5e6673]">(opcional — deixe vazio para atrelar só ao setor)</span>
+                      {aceitaSetor ? 'Pessoa' : 'Supervisora'}{' '}
+                      <span className="text-[#5e6673]">
+                        {aceitaSetor ? '(opcional — deixe vazio para atrelar só ao setor)' : '(opcional)'}
+                      </span>
                     </label>
                     <input
                       type="text"
                       value={pessoaDestino}
                       onChange={(e) => setPessoaDestino(e.target.value)}
-                      placeholder="Nome do colaborador (opcional)"
+                      placeholder={aceitaSetor ? 'Nome do colaborador (opcional)' : 'Nome da supervisora (opcional)'}
                       className="w-full border border-[#2d3748] bg-[#0e1218] px-3 py-2 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
                     />
                   </div>
 
-                  {formatarVinculoDestino(setorDestino, pessoaDestino) && (
+                  {formatarVinculo(aceitaSetor, setorDestino, pessoaDestino) && (
                     <p className="text-[11px] text-[#34d399]">
-                      Registro: {formatarVinculoDestino(setorDestino, pessoaDestino)}
+                      Registro: {formatarVinculo(aceitaSetor, setorDestino, pessoaDestino)}
                     </p>
                   )}
                 </div>
@@ -586,6 +612,8 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
           </div>
         </div>
       )}
+
+      {modalClinicas && podeGerir && <ClinicasModal onClose={() => setModalClinicas(false)} />}
 
       {/* Modal Novo Item */}
       {modalNovoItem && (

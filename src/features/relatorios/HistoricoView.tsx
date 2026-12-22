@@ -6,8 +6,16 @@ import { formatarData, TIPO_LABEL } from '../../utils/format';
 import {
   exportarPlanilhaFechamentoMensal,
   exportarPlanilhaListaCompras,
+  type LinhaConsumoClinica,
 } from '../../utils/relatoriosExcel';
 import type { Categoria, Movimentacao, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
+import { useClinicas } from '../../hooks/useClinicas';
+
+/** Clínica da linha do histórico: só saídas e estornos têm destino; baixas antigas não registravam clínica. */
+function nomeClinica(m: Movimentacao): string {
+  if (m.clinica) return m.clinica.nome;
+  return m.tipo === 'saida' && m.motivo !== 'dano' ? 'Não informada' : '—';
+}
 
 interface ItemListaCompras {
   uid: string;
@@ -67,6 +75,7 @@ export function HistoricoView({
 }) {
   const qc = useQueryClient();
   const [tipo, setTipo] = useState('');
+  const [clinicaFiltro, setClinicaFiltro] = useState('');
   const [pagina, setPagina] = useState(1);
   const [buscaDestino, setBuscaDestino] = useState('');
   const [mesFechamento, setMesFechamento] = useState(() => {
@@ -95,15 +104,16 @@ export function HistoricoView({
   const [prioridadeAvulsa, setPrioridadeAvulsa] = useState<'critico' | 'alerta' | 'regular'>('alerta');
 
   const { data: resposta, isError: falhouHistorico } = useQuery({
-    queryKey: ['movimentacoes', tipo, pagina],
+    queryKey: ['movimentacoes', tipo, clinicaFiltro, pagina],
     queryFn: async () =>
       (
         await api.get<PaginatedResponse<Movimentacao>>('/movimentacoes', {
-          params: { tipo: tipo || undefined, per_page: 50, page: pagina },
+          params: { tipo: tipo || undefined, clinica_id: clinicaFiltro || undefined, per_page: 50, page: pagina },
         })
       ).data,
   });
   const data = resposta?.data;
+  const { data: clinicas } = useClinicas(true);
 
   const { data: estoqueCatalogo } = useQuery({
     queryKey: ['estoque-lista-compras'],
@@ -193,6 +203,7 @@ export function HistoricoView({
           periodo?: { inicio: string; fim: string };
           totais?: any;
           itens: any[];
+          por_clinica?: LinhaConsumoClinica[];
         };
       }>('/relatorios/mensal', {
         params: { mes: mesFechamento || undefined },
@@ -419,8 +430,8 @@ export function HistoricoView({
 
           <input
             type="search"
-            aria-label="Filtrar por setor, pessoa ou item"
-            placeholder="Filtrar por setor, pessoa ou item..."
+            aria-label="Filtrar por setor, pessoa, clínica ou item"
+            placeholder="Filtrar por setor, pessoa, clínica ou item..."
             value={buscaDestino}
             onChange={(e) => setBuscaDestino(e.target.value)}
             className="border border-[#2d3748] bg-[#0e1218] px-3.5 py-2 text-sm text-[#f1ede4] placeholder:text-[#5e6673] focus:outline-none focus:border-[#d4a359] w-60"
@@ -443,6 +454,24 @@ export function HistoricoView({
             <option value="estorno">Ajustes / Estornos</option>
             <option value="ajuste_auditoria">Auditorias</option>
           </select>
+
+          <select
+            aria-label="Filtrar por clínica"
+            value={clinicaFiltro}
+            onChange={(e) => {
+              setClinicaFiltro(e.target.value);
+              setPagina(1);
+            }}
+            className="border border-[#2d3748] bg-[#0e1218] px-3.5 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359] max-w-56"
+          >
+            <option value="">Todas as clínicas</option>
+            {clinicas?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome}
+                {c.ativa ? '' : ' (desativada)'}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -462,6 +491,7 @@ export function HistoricoView({
               <th className="py-3 px-4 text-right">Qtd.</th>
               <th className="py-3 px-4 text-right">Saldo</th>
               <th className="py-3 px-4">Usuário</th>
+              <th className="py-3 px-4">Clínica</th>
               <th className="py-3 px-4">Destino / Obs.</th>
               {podeGerir && <th className="py-3 px-4 text-right">Ação</th>}
             </tr>
@@ -469,21 +499,21 @@ export function HistoricoView({
           <tbody className="divide-y divide-[#1f2633]">
             {falhouHistorico && (
               <tr>
-                <td colSpan={podeGerir ? 8 : 7} className="p-8 text-center text-xs text-[#f87171]">
+                <td colSpan={podeGerir ? 9 : 8} className="p-8 text-center text-xs text-[#f87171]">
                   Não foi possível carregar o histórico. Verifique a conexão e tente novamente.
                 </td>
               </tr>
             )}
             {!data && !falhouHistorico && (
               <tr>
-                <td colSpan={podeGerir ? 8 : 7} className="p-8 text-center text-xs text-[#5e6673]">
+                <td colSpan={podeGerir ? 9 : 8} className="p-8 text-center text-xs text-[#5e6673]">
                   Carregando...
                 </td>
               </tr>
             )}
             {data?.length === 0 && (
               <tr>
-                <td colSpan={podeGerir ? 8 : 7} className="p-8 text-center text-xs text-[#5e6673]">
+                <td colSpan={podeGerir ? 9 : 8} className="p-8 text-center text-xs text-[#5e6673]">
                   Nenhuma movimentação encontrada.
                 </td>
               </tr>
@@ -496,7 +526,8 @@ export function HistoricoView({
                   (m.item?.nome ?? '').toLowerCase().includes(termo) ||
                   (m.destino ?? '').toLowerCase().includes(termo) ||
                   (m.justificativa ?? '').toLowerCase().includes(termo) ||
-                  (m.user?.name ?? '').toLowerCase().includes(termo)
+                  (m.user?.name ?? '').toLowerCase().includes(termo) ||
+                  (m.clinica?.nome ?? '').toLowerCase().includes(termo)
                 );
               })
               .map((m) => {
@@ -529,6 +560,9 @@ export function HistoricoView({
                     {m.saldo_fisico_apos}
                   </td>
                   <td className="py-3 px-4 text-xs text-[#f1ede4]">{m.user?.name}</td>
+                  <td className={`py-3 px-4 text-xs ${m.clinica ? 'text-[#f1ede4]' : 'text-[#5e6673]'}`}>
+                    {nomeClinica(m)}
+                  </td>
                   <td className="py-3 px-4 text-xs text-[#949ba6]">
                     {[m.destino, m.justificativa].filter(Boolean).join(' — ') || '—'}
                   </td>
