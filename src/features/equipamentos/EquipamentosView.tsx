@@ -156,7 +156,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
       setErroForm('');
     },
     onError: (err: any) => {
-      setErroForm(mensagemDeErro(err, (!err?.response && err?.message) || 'Erro ao salvar equipamento.'));
+      setErroForm(mensagemDeErro(err, 'Erro ao salvar equipamento.'));
     },
   });
 

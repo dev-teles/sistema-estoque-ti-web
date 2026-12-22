@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../../services/api';
+import { api, mensagemDeErro } from '../../services/api';
 import type { Usuario } from '../../types/estoque';
 import type { Aba } from '../../types/navigation';
 
@@ -38,9 +38,7 @@ export function Header({
       setNovaSenha('');
       setSucesso('Senha alterada com sucesso.');
     } catch (err: any) {
-      const errors = err?.response?.data?.errors;
-      const firstError = errors ? (Object.values(errors).flat()[0] as string) : null;
-      setErro(firstError || err?.response?.data?.message || 'Erro ao alterar senha.');
+      setErro(mensagemDeErro(err, 'Erro ao alterar senha.'));
     } finally {
       setSalvando(false);
     }

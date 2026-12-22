@@ -1,7 +1,7 @@
 ﻿import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Paginacao } from '../../components/ui/Paginacao';
-import { api, buscarTodasPaginas } from '../../services/api';
+import { api, buscarTodasPaginas, mensagemDeErro } from '../../services/api';
 import { formatarData, TIPO_LABEL } from '../../utils/format';
 import {
   exportarPlanilhaFechamentoMensal,
@@ -131,9 +131,7 @@ export function HistoricoView({
       setErro('');
     },
     onError: (err: any) => {
-      const errors = err?.response?.data?.errors;
-      const firstError = errors ? (Object.values(errors).flat()[0] as string) : null;
-      setErro(firstError || err?.response?.data?.message || 'Erro ao estornar lançamento.');
+      setErro(mensagemDeErro(err, 'Erro ao estornar lançamento.'));
     },
   });
 
@@ -201,7 +199,7 @@ export function HistoricoView({
       });
       exportarPlanilhaFechamentoMensal(res.data.data);
     } catch (err: any) {
-      setErro(err?.response?.data?.message || 'Erro ao exportar relatório mensal.');
+      setErro(mensagemDeErro(err, 'Erro ao exportar relatório mensal.'));
     } finally {
       setExportando(false);
     }
@@ -239,7 +237,7 @@ export function HistoricoView({
         exportarPlanilhaListaCompras(mapeados, janela);
       }
     } catch (err: any) {
-      setErro(err?.response?.data?.message || 'Erro ao carregar lista de compras.');
+      setErro(mensagemDeErro(err, 'Erro ao carregar lista de compras.'));
     } finally {
       setExportando(false);
     }
@@ -473,6 +471,20 @@ export function HistoricoView({
               <tr>
                 <td colSpan={podeGerir ? 8 : 7} className="p-8 text-center text-xs text-[#f87171]">
                   Não foi possível carregar o histórico. Verifique a conexão e tente novamente.
+                </td>
+              </tr>
+            )}
+            {!data && !falhouHistorico && (
+              <tr>
+                <td colSpan={podeGerir ? 8 : 7} className="p-8 text-center text-xs text-[#5e6673]">
+                  Carregando...
+                </td>
+              </tr>
+            )}
+            {data?.length === 0 && (
+              <tr>
+                <td colSpan={podeGerir ? 8 : 7} className="p-8 text-center text-xs text-[#5e6673]">
+                  Nenhuma movimentação encontrada.
                 </td>
               </tr>
             )}

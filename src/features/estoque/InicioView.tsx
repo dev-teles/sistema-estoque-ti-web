@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../services/api';
+import { api, mensagemDeErro } from '../../services/api';
 import { formatarData, TIPO_LABEL } from '../../utils/format';
 import type { Movimentacao, Reserva } from '../../types/estoque';
 import type { Aba } from '../../types/navigation';
@@ -34,7 +34,7 @@ export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
         qc.invalidateQueries({ queryKey: [key] });
       }
     },
-    onError: (err: any) => setErro(err?.response?.data?.message || 'Erro ao entregar a reserva.'),
+    onError: (err: any) => setErro(mensagemDeErro(err, 'Erro ao entregar a reserva.')),
   });
 
   if (!data && isError) {

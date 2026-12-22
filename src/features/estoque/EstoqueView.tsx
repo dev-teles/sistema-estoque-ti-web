@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Paginacao } from '../../components/ui/Paginacao';
-import { api, buscarTarefaAuvo, buscarTodasPaginas } from '../../services/api';
+import { api, buscarTarefaAuvo, buscarTodasPaginas, mensagemDeErro } from '../../services/api';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { formatarVinculoDestino, listarSetores, registrarSetor } from '../../utils/alocacao';
 import type { Categoria, ItemCatalogo, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
@@ -88,9 +88,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       setErroNovoItem('');
     },
     onError: (err: any) => {
-      const errors = err?.response?.data?.errors;
-      const firstError = errors ? (Object.values(errors).flat()[0] as string) : null;
-      setErroNovoItem(firstError || err?.response?.data?.message || 'Erro ao criar categoria.');
+      setErroNovoItem(mensagemDeErro(err, 'Erro ao criar categoria.'));
     },
   });
 
@@ -125,7 +123,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       }
     } catch (err: any) {
       if (abertura === aberturaModal.current) {
-        setMsgErro(err?.response?.data?.message || 'Tarefa não encontrada no Auvo.');
+        setMsgErro(mensagemDeErro(err, 'Tarefa não encontrada no Auvo.'));
       }
     } finally {
       if (abertura === aberturaModal.current) setBuscandoAuvo(false);
@@ -174,7 +172,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       setMsgErro('');
     },
     onError: (err: any) => {
-      setMsgErro(err?.response?.data?.message || err?.message || 'Erro ao salvar.');
+      setMsgErro(mensagemDeErro(err, 'Erro ao salvar.'));
     },
   });
 
@@ -197,6 +195,9 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       qc.invalidateQueries({ queryKey: ['estoque'] });
       qc.invalidateQueries({ queryKey: ['catalogo-simples'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
+      // Histórico e reservas mostram o nome do item.
+      qc.invalidateQueries({ queryKey: ['movimentacoes'] });
+      qc.invalidateQueries({ queryKey: ['reservas'] });
       setNovoNome('');
       setNovoNumeroSerie('');
       setErroNovoItem('');
@@ -204,7 +205,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       setModalNovoItem(false);
     },
     onError: (err: any) => {
-      setErroNovoItem(err?.response?.data?.message || 'Erro ao salvar item.');
+      setErroNovoItem(mensagemDeErro(err, 'Erro ao salvar item.'));
     },
   });
 
@@ -221,7 +222,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
     },
     onError: (err: any) => {
       setConfirmandoInativar(false);
-      setErroNovoItem(err?.response?.data?.message || 'Erro ao inativar item.');
+      setErroNovoItem(mensagemDeErro(err, 'Erro ao inativar item.'));
     },
   });
 
@@ -242,7 +243,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       }
       setErroInativos('');
     },
-    onError: (err: any) => setErroInativos(err?.response?.data?.message || 'Erro ao restaurar item.'),
+    onError: (err: any) => setErroInativos(mensagemDeErro(err, 'Erro ao restaurar item.')),
   });
 
   return (

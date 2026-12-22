@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { mensagemDeErro } from '../../services/api';
 
 interface LoginScreenProps {
   onLogin: (email: string, password: string, website?: string) => Promise<void>;
@@ -18,7 +19,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
     try {
       await onLogin(email, password, website);
     } catch (err: any) {
-      setErro(err?.response?.data?.message || 'E-mail ou senha incorretos.');
+      setErro(mensagemDeErro(err, 'E-mail ou senha incorretos.'));
     } finally {
       setSubmitting(false);
     }

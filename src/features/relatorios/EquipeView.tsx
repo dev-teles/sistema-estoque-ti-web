@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../services/api';
+import { api, mensagemDeErro } from '../../services/api';
 import { formatarData } from '../../utils/format';
 import type { PaginatedResponse, Role, Usuario } from '../../types/estoque';
 
@@ -25,12 +25,12 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   // Modal de Confirmação Ativo / Inativo
   const [usuarioConfirmandoStatus, setUsuarioConfirmandoStatus] = useState<Usuario | null>(null);
 
-  const { data: usuarios } = useQuery({
+  const { data: usuarios, isError: falhouUsuarios } = useQuery({
     queryKey: ['usuarios'],
     queryFn: async () => (await api.get<PaginatedResponse<Usuario>>('/usuarios?per_page=100')).data.data,
   });
 
-  const { data: logsAcesso } = useQuery({
+  const { data: logsAcesso, isError: falhouLogs } = useQuery({
     queryKey: ['logs-acesso'],
     queryFn: async () =>
       (
@@ -65,11 +65,9 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
     },
     onError: (err: any, { id }) => {
       setUsuarioConfirmandoStatus(null);
-      const errors = err?.response?.data?.errors;
-      const firstError = errors ? (Object.values(errors).flat()[0] as string) : null;
       setMsgReset({
         id,
-        texto: firstError || err?.response?.data?.message || 'Erro ao atualizar.',
+        texto: mensagemDeErro(err, 'Erro ao atualizar.'),
         ok: false,
       });
     },
@@ -97,9 +95,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
       setMsgReset({ id, texto: 'Dados salvos.', ok: true });
     },
     onError: (err: any) => {
-      const errors = err?.response?.data?.errors;
-      const firstError = errors ? (Object.values(errors).flat()[0] as string) : null;
-      setErroEdicao(firstError || err?.response?.data?.message || 'Erro ao salvar alterações.');
+      setErroEdicao(mensagemDeErro(err, 'Erro ao salvar alterações.'));
     },
   });
 
@@ -118,9 +114,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
     },
     onError: (err: any) => {
       setSucesso('');
-      const errors = err?.response?.data?.errors;
-      const firstError = errors ? (Object.values(errors).flat()[0] as string) : null;
-      setErro(firstError || err?.response?.data?.message || 'Erro ao criar conta.');
+      setErro(mensagemDeErro(err, 'Erro ao criar conta.'));
     },
   });
 
@@ -234,6 +228,27 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#1f2633]">
+              {!usuarios && falhouUsuarios && (
+                <tr>
+                  <td colSpan={6} className="p-8 text-center text-xs text-[#f87171]">
+                    Não foi possível carregar a equipe. Verifique a conexão e tente novamente.
+                  </td>
+                </tr>
+              )}
+              {!usuarios && !falhouUsuarios && (
+                <tr>
+                  <td colSpan={6} className="p-8 text-center text-xs text-[#5e6673]">
+                    Carregando...
+                  </td>
+                </tr>
+              )}
+              {usuarios?.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="p-8 text-center text-xs text-[#5e6673]">
+                    Nenhuma conta cadastrada.
+                  </td>
+                </tr>
+              )}
               {usuarios?.map((u) => {
                 const ehProprio = u.id === currentUserId;
                 return (
@@ -322,6 +337,27 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1f2633]">
+            {!logsAcesso && falhouLogs && (
+              <tr>
+                <td colSpan={5} className="p-8 text-center text-xs text-[#f87171]">
+                  Não foi possível carregar os acessos. Verifique a conexão e tente novamente.
+                </td>
+              </tr>
+            )}
+            {!logsAcesso && !falhouLogs && (
+              <tr>
+                <td colSpan={5} className="p-8 text-center text-xs text-[#5e6673]">
+                  Carregando...
+                </td>
+              </tr>
+            )}
+            {logsAcesso?.length === 0 && (
+              <tr>
+                <td colSpan={5} className="p-8 text-center text-xs text-[#5e6673]">
+                  Nenhum acesso registrado.
+                </td>
+              </tr>
+            )}
             {logsAcesso?.map((log) => {
               const badge = {
                 login: 'border-[#34d399]/40 bg-[#34d399]/10 text-[#34d399]',

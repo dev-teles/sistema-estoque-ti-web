@@ -1,7 +1,7 @@
 ﻿import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Paginacao } from '../../components/ui/Paginacao';
-import { api, buscarTarefaAuvo, buscarTodasPaginas } from '../../services/api';
+import { api, buscarTarefaAuvo, buscarTodasPaginas, mensagemDeErro } from '../../services/api';
 import { formatarData } from '../../utils/format';
 import { formatarVinculoDestino, listarSetores, registrarSetor } from '../../utils/alocacao';
 import type { ItemCatalogo, PaginatedResponse, Reserva } from '../../types/estoque';
@@ -53,7 +53,7 @@ export function ReservasView() {
           : `Tarefa #${tarefa.task_id} importada.`,
       );
     } catch (err: any) {
-      setErro(err?.response?.data?.message || err?.message || 'Tarefa não encontrada.');
+      setErro(mensagemDeErro(err, 'Tarefa não encontrada.'));
     } finally {
       setBuscandoAuvo(false);
     }
@@ -81,6 +81,7 @@ export function ReservasView() {
       qc.invalidateQueries({ queryKey: ['estoque'] });
       qc.invalidateQueries({ queryKey: ['catalogo-simples'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
+      qc.invalidateQueries({ queryKey: ['movimentacoes'] });
       setSetor('');
       setPessoa('');
       setObservacao('');
@@ -89,7 +90,7 @@ export function ReservasView() {
       setQuantidade(1);
       setErro('');
     },
-    onError: (err: any) => setErro(err?.response?.data?.message || err?.message || 'Erro ao reservar.'),
+    onError: (err: any) => setErro(mensagemDeErro(err, 'Erro ao reservar.')),
   });
 
   const acaoReserva = useMutation({
@@ -104,7 +105,7 @@ export function ReservasView() {
       qc.invalidateQueries({ queryKey: ['movimentacoes'] });
       setErro('');
     },
-    onError: (err: any) => setErro(err?.response?.data?.message || 'Erro ao processar reserva.'),
+    onError: (err: any) => setErro(mensagemDeErro(err, 'Erro ao processar reserva.')),
   });
 
   return (

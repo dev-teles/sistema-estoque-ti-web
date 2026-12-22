@@ -40,11 +40,13 @@ export async function buscarTodasPaginas<T>(url: string, params: Record<string, 
   return itens;
 }
 
-/** Primeira mensagem de validação da API ou, na falta dela, a mensagem geral. */
+/** Primeira mensagem de validação da API, a mensagem geral ou, sem resposta da API, a mensagem do próprio sistema. */
 export function mensagemDeErro(err: any, padrao: string): string {
   const errors = err?.response?.data?.errors;
   const primeiro = errors ? (Object.values(errors).flat()[0] as string) : null;
-  return primeiro || err?.response?.data?.message || padrao;
+  // Falhas de rede do axios vêm em inglês ("Network Error"): nelas vale a mensagem padrão.
+  const local = !axios.isAxiosError(err) && err?.message;
+  return primeiro || err?.response?.data?.message || local || padrao;
 }
 
 export interface AuvoTarefa {
