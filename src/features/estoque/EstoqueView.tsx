@@ -436,7 +436,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
 
       {/* Modal Entrada / Saída */}
       {itemAcao && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0e1218] max-w-md w-full max-h-[calc(100vh-2rem)] overflow-y-auto p-6 border border-[#2d3748] space-y-4">
             <div className="border-b border-[#1f2633] pb-3">
               <span className="text-xs font-semibold text-[#d4a359]">
@@ -617,7 +617,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
 
       {/* Modal Novo Item */}
       {modalNovoItem && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -772,7 +772,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
 
       {/* Modal Itens Inativos */}
       {modalInativos && podeGerir && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0e1218] max-w-md w-full max-h-[80vh] flex flex-col p-6 border border-[#2d3748] space-y-4">
             <h3 className="text-xl font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">Itens inativos</h3>
 

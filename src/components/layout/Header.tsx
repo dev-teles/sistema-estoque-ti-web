@@ -131,7 +131,7 @@ export function Header({
 
       {/* Fora do <header>: o backdrop-blur dele prenderia a janela fixa à altura do cabeçalho. */}
       {modalSenha && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleAlterarSenha}
             className="bg-[#0e1218] max-w-sm w-full p-6 border border-[#2d3748] space-y-4"

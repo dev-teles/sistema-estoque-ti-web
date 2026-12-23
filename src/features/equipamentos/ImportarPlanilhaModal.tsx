@@ -64,7 +64,7 @@ export function ImportarPlanilhaModal({ onFechar, onImportado }: Props) {
   const semSetor = dados?.novos.filter((l) => l.setor === 'Sem setor').length ?? 0;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
       <div
         role="dialog"
         aria-modal="true"

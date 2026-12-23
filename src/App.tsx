@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from './hooks/useAuth';
 import { Header } from './components/layout/Header';
 import { LoginScreen } from './features/auth/LoginScreen';
@@ -33,6 +33,11 @@ export default function App() {
 function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
   const [aba, setAba] = useState<Aba>('inicio');
 
+  // Cada aba começa do topo. Sem `behavior`, segue o CSS: desliza, ou pula na hora com "reduzir movimento".
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [aba]);
+
   const podeGerir = user.role === 'admin' || user.role === 'gestor';
   const ehAdmin = user.role === 'admin';
 
@@ -45,7 +50,7 @@ function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
         onLogout={onLogout}
       />
 
-      <main className="max-w-[1360px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-8 flex-1">
+      <main key={aba} className="max-w-[1360px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-8 flex-1 tela-entra">
         {aba === 'inicio' && <InicioView onNavigate={setAba} />}
         {aba === 'estoque' && <EstoqueView podeGerir={podeGerir} />}
         {aba === 'equipamentos' && <EquipamentosView podeGerir={podeGerir} />}

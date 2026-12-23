@@ -642,7 +642,7 @@ export function HistoricoView({
 
       {/* Modal Admin: Gerenciar Lista de Compras (adicionar, editar quantidades e remover itens) */}
       {modalLista && ehAdmin && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0e1218] border border-[#2d3748] w-full max-w-4xl max-h-[90vh] flex flex-col">
             {/* Cabeçalho do Modal */}
             <div className="px-6 py-4 border-b border-[#1f2633] flex items-center justify-between gap-4">

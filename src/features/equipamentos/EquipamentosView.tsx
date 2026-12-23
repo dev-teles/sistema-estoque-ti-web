@@ -529,7 +529,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
 
       {/* Modal Cadastro / Edição */}
       {modalAberto && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -723,7 +723,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
 
       {/* Modal Confirmação de Exclusão */}
       {excluindo && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4">
             <h3 className="text-lg font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">
               Confirmar Exclusão

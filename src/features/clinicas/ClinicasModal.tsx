@@ -52,7 +52,7 @@ export function ClinicasModal({ onClose }: { onClose: () => void }) {
   const livre = () => qc.isMutating({ mutationKey: ['salvar-clinica'] }) === 0;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-[#0e1218] max-w-lg w-full max-h-[85vh] flex flex-col p-6 border border-[#2d3748] space-y-4">
         <h3 className="text-xl font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">Clínicas</h3>
 
