@@ -11,6 +11,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmacao, setConfirmacao] = useState('');
   const [role, setRole] = useState<Role>('operador');
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
@@ -112,6 +113,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
       setName('');
       setEmail('');
       setPassword('');
+      setConfirmacao('');
       setRole('operador');
       setErro('');
       setSucesso('Conta criada com sucesso.');
@@ -140,6 +142,11 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (password !== confirmacao) {
+              setSucesso('');
+              setErro('A confirmação não é igual à senha.');
+              return;
+            }
             criarUsuario.mutate();
           }}
           className="lg:col-span-4 bg-[#0e1218] p-6 border border-[#1f2633] space-y-4 h-fit"
@@ -178,9 +185,23 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               type="password"
               required
               minLength={8}
+              autoComplete="new-password"
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs text-[#949ba6] mb-1">Confirmar senha</label>
+            <input
+              type="password"
+              required
+              autoComplete="new-password"
+              placeholder="••••••••"
+              value={confirmacao}
+              onChange={(e) => setConfirmacao(e.target.value)}
               className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
             />
           </div>
