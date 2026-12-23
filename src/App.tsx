@@ -7,6 +7,7 @@ import { EstoqueView } from './features/estoque/EstoqueView';
 import { EquipamentosView } from './features/equipamentos/EquipamentosView';
 import { ReservasView } from './features/reservas/ReservasView';
 import { HistoricoView } from './features/relatorios/HistoricoView';
+import { InventarioView } from './features/inventario/InventarioView';
 import { EquipeView } from './features/relatorios/EquipeView';
 import type { Usuario } from './types/estoque';
 import type { Aba } from './types/navigation';
@@ -55,6 +56,7 @@ function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
         {aba === 'equipamentos' && <EquipamentosView />}
         {aba === 'reservas' && <ReservasView />}
         {aba === 'historico' && <HistoricoView ehAdmin={ehAdmin} />}
+        {aba === 'inventario' && <InventarioView />}
         {aba === 'equipe' && ehAdmin && <EquipeView currentUserId={user.id} />}
       </main>
     </div>

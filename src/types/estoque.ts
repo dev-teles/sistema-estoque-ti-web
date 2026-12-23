@@ -101,6 +101,46 @@ export interface Reserva {
   created_at: string;
 }
 
+export type StatusAuditoria = 'em_andamento' | 'finalizada';
+
+/** Inventário (auditoria) de uma categoria. */
+export interface Auditoria {
+  id: number;
+  categoria_id: number;
+  categoria?: { id: number; nome: string };
+  status: StatusAuditoria;
+  observacao?: string | null;
+  iniciador?: { id: number; name: string } | null;
+  finalizador?: { id: number; name: string } | null;
+  finalizada_em?: string | null;
+  created_at: string;
+  contagens_count?: number;
+}
+
+/** Item a contar. O saldo do sistema e a diferença só vêm depois de finalizado (contagem cega). */
+export interface ItemAuditoria {
+  item_id: number;
+  nome: string;
+  unidade_medida?: string;
+  quantidade_contada: number | null;
+  contado_por?: string | null;
+  saldo_sistema?: number | null;
+  diferenca?: number | null;
+}
+
+export interface Reconciliacao {
+  itens: {
+    item_id: number;
+    nome: string;
+    unidade_medida?: string;
+    saldo_sistema: number;
+    saldo_reservado: number;
+    quantidade_contada: number | null;
+    diferenca: number | null;
+  }[];
+  resumo: { itens_categoria: number; itens_contados: number; itens_divergentes: number };
+}
+
 export interface PaginatedResponse<T> {
   data: T[];
   meta: {

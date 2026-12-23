@@ -57,6 +57,7 @@ export function Header({
     { id: 'equipamentos', label: 'Equipamentos', visivel: true },
     { id: 'reservas', label: 'Retiradas', visivel: true },
     { id: 'historico', label: 'Histórico', visivel: true },
+    { id: 'inventario', label: 'Inventário', visivel: true },
     { id: 'equipe', label: 'Equipe de TI', visivel: ehAdmin },
   ];
 

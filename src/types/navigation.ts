@@ -1,1 +1,1 @@
-export type Aba = 'inicio' | 'estoque' | 'equipamentos' | 'reservas' | 'historico' | 'equipe';
+export type Aba = 'inicio' | 'estoque' | 'equipamentos' | 'reservas' | 'historico' | 'inventario' | 'equipe';
