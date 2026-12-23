@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, setOnUnauthorized } from '../services/api';
+import { apagarRascunhos } from '../utils/rascunhoAuditoria';
 import type { Usuario } from '../types/estoque';
 
 interface AuthContextData {
@@ -49,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.post('/auth/logout');
     } finally {
+      apagarRascunhos();
       setUser(null);
     }
   };

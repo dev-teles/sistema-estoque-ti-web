@@ -7,7 +7,7 @@ import { EstoqueView } from './features/estoque/EstoqueView';
 import { EquipamentosView } from './features/equipamentos/EquipamentosView';
 import { ReservasView } from './features/reservas/ReservasView';
 import { HistoricoView } from './features/relatorios/HistoricoView';
-import { InventarioView } from './features/inventario/InventarioView';
+import { AuditoriaView } from './features/auditoria/AuditoriaView';
 import { EquipeView } from './features/relatorios/EquipeView';
 import { LimiteDeErro } from './components/ui/LimiteDeErro';
 import type { Usuario } from './types/estoque';
@@ -59,7 +59,7 @@ function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
           {aba === 'equipamentos' && <EquipamentosView />}
           {aba === 'reservas' && <ReservasView />}
           {aba === 'historico' && <HistoricoView ehAdmin={ehAdmin} />}
-          {aba === 'inventario' && <InventarioView />}
+          {aba === 'auditoria' && <AuditoriaView />}
           {aba === 'equipe' && ehAdmin && <EquipeView currentUserId={user.id} />}
         </LimiteDeErro>
       </main>

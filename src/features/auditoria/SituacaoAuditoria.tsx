@@ -2,10 +2,10 @@ import type { StatusAuditoria } from '../../types/estoque';
 
 const SITUACAO: Record<StatusAuditoria, { texto: string; cls: string; dot: string }> = {
   em_andamento: { texto: 'Em andamento', cls: 'border-[#e5a93c]/40 bg-[#e5a93c]/10 text-[#e5a93c]', dot: 'bg-[#e5a93c]' },
-  finalizada: { texto: 'Finalizado', cls: 'border-[#34d399]/30 bg-[#34d399]/10 text-[#34d399]', dot: 'bg-[#34d399]' },
+  finalizada: { texto: 'Finalizada', cls: 'border-[#34d399]/30 bg-[#34d399]/10 text-[#34d399]', dot: 'bg-[#34d399]' },
 };
 
-export function SituacaoInventario({ status }: { status: StatusAuditoria }) {
+export function SituacaoAuditoria({ status }: { status: StatusAuditoria }) {
   const s = SITUACAO[status];
   return (
     <span className={`inline-flex items-center gap-2 px-2.5 py-1 border text-xs font-medium ${s.cls}`}>

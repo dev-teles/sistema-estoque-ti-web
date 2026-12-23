@@ -6,14 +6,14 @@ import { Paginacao } from '../../components/ui/Paginacao';
 import { Aviso } from '../../components/ui/Aviso';
 import { LinhasCarregando } from '../../components/ui/Carregando';
 import type { Auditoria, Categoria, PaginatedResponse, StatusAuditoria } from '../../types/estoque';
-import { InventarioDetalhe } from './InventarioDetalhe';
-import { SituacaoInventario } from './SituacaoInventario';
+import { AuditoriaDetalhe } from './AuditoriaDetalhe';
+import { SituacaoAuditoria } from './SituacaoAuditoria';
 
 const CAMPO =
   'w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] placeholder:text-[#5e6673] focus:outline-none focus:border-[#d4a359]';
 
-/** Inventários (auditorias) por categoria: a lista, o início de um novo e, ao abrir um, a contagem ou o resultado. */
-export function InventarioView() {
+/** Auditorias de estoque por categoria: a lista, o início de uma nova e, ao abrir uma, a contagem ou o resultado. */
+export function AuditoriaView() {
   const qc = useQueryClient();
   const [status, setStatus] = useState<'' | StatusAuditoria>('');
   const [pagina, setPagina] = useState(1);
@@ -39,7 +39,7 @@ export function InventarioView() {
     queryFn: async () => (await api.get<{ data: Categoria[] }>('/categorias')).data.data,
   });
 
-  // Uma categoria só pode ter um inventário aberto: as que já têm ficam indisponíveis na janela.
+  // Uma categoria só pode ter uma auditoria aberta: as que já têm ficam indisponíveis na janela.
   const { data: abertos = [] } = useQuery({
     queryKey: ['auditorias', 'abertas'],
     queryFn: () => buscarTodasPaginas<Auditoria>('/auditorias', { status: 'em_andamento' }),
@@ -47,7 +47,7 @@ export function InventarioView() {
   const categoriasAbertas = new Set(abertos.map((a) => a.categoria_id));
 
   const iniciar = useMutation({
-    mutationKey: ['iniciar-inventario'],
+    mutationKey: ['iniciar-auditoria'],
     mutationFn: async () =>
       (
         await api.post<{ data: Auditoria }>('/auditorias/iniciar', {
@@ -60,7 +60,7 @@ export function InventarioView() {
       fecharJanela();
       setAbertoId(auditoria.id);
     },
-    onError: (err) => setErroInicio(mensagemDeErro(err, 'Não foi possível iniciar o inventário.')),
+    onError: (err) => setErroInicio(mensagemDeErro(err, 'Não foi possível iniciar a auditoria.')),
   });
 
   const abrirJanela = () => {
@@ -73,7 +73,7 @@ export function InventarioView() {
   const fecharJanela = () => setIniciando(false);
 
   if (abertoId !== null) {
-    return <InventarioDetalhe auditoriaId={abertoId} onVoltar={() => setAbertoId(null)} />;
+    return <AuditoriaDetalhe auditoriaId={abertoId} onVoltar={() => setAbertoId(null)} />;
   }
 
   const categoriaEscolhida = categorias.find((c) => String(c.id) === categoriaId);
@@ -82,7 +82,7 @@ export function InventarioView() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-[#f1ede4]">Inventário</h1>
+          <h1 className="text-3xl font-bold text-[#f1ede4]">Auditoria</h1>
           <p className="text-xs text-[#949ba6] mt-1">
             Conte o estoque de uma categoria, compare com o sistema e ajuste os saldos.
           </p>
@@ -92,7 +92,7 @@ export function InventarioView() {
           onClick={abrirJanela}
           className="px-4 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors"
         >
-          + Iniciar inventário
+          + Iniciar auditoria
         </button>
       </div>
 
@@ -109,9 +109,9 @@ export function InventarioView() {
           }}
           className={`${CAMPO} max-w-56`}
         >
-          <option value="">Todos</option>
+          <option value="">Todas</option>
           <option value="em_andamento">Em andamento</option>
-          <option value="finalizada">Finalizados</option>
+          <option value="finalizada">Finalizadas</option>
         </select>
       </div>
 
@@ -121,9 +121,9 @@ export function InventarioView() {
             <tr className="border-b border-[#2d3748] bg-[#090b0f] text-xs font-semibold text-[#949ba6]">
               <th className="py-3 px-4">Categoria</th>
               <th className="py-3 px-4">Situação</th>
-              <th className="py-3 px-4">Iniciado</th>
+              <th className="py-3 px-4">Iniciada</th>
               <th className="py-3 px-4 text-right">Itens contados</th>
-              <th className="py-3 px-4">Finalizado</th>
+              <th className="py-3 px-4">Finalizada</th>
               <th className="py-3 px-4 text-right">Ação</th>
             </tr>
           </thead>
@@ -132,14 +132,14 @@ export function InventarioView() {
             {isError && (
               <tr>
                 <td colSpan={6} className="p-8 text-center text-xs text-[#f87171]">
-                  Não foi possível carregar os inventários.
+                  Não foi possível carregar as auditorias.
                 </td>
               </tr>
             )}
             {!isLoading && !isError && auditorias.length === 0 && (
               <tr>
                 <td colSpan={6} className="p-8 text-center text-xs text-[#5e6673]">
-                  {status ? 'Nenhum inventário nesta situação.' : 'Nenhum inventário ainda. Comece por "Iniciar inventário".'}
+                  {status ? 'Nenhuma auditoria nesta situação.' : 'Nenhuma auditoria ainda. Comece por "Iniciar auditoria".'}
                 </td>
               </tr>
             )}
@@ -150,7 +150,7 @@ export function InventarioView() {
                   {a.observacao && <p className="text-[11px] text-[#949ba6] mt-0.5">{a.observacao}</p>}
                 </td>
                 <td className="py-3 px-4">
-                  <SituacaoInventario status={a.status} />
+                  <SituacaoAuditoria status={a.status} />
                 </td>
                 <td className="py-3 px-4 text-xs text-[#949ba6]">
                   {formatarData(a.created_at)}
@@ -186,21 +186,21 @@ export function InventarioView() {
                 setErroInicio('Escolha a categoria.');
                 return;
               }
-              if (qc.isMutating({ mutationKey: ['iniciar-inventario'] }) === 0) iniciar.mutate();
+              if (qc.isMutating({ mutationKey: ['iniciar-auditoria'] }) === 0) iniciar.mutate();
             }}
             className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4"
           >
             <div className="border-b border-[#1f2633] pb-3">
-              <span className="text-xs font-semibold text-[#d4a359]">Novo inventário</span>
-              <h3 className="text-xl font-bold text-[#f1ede4] mt-0.5">Iniciar inventário</h3>
+              <span className="text-xs font-semibold text-[#d4a359]">Nova auditoria</span>
+              <h3 className="text-xl font-bold text-[#f1ede4] mt-0.5">Iniciar auditoria</h3>
             </div>
 
             <div>
-              <label htmlFor="inventario-categoria" className="block text-xs text-[#949ba6] mb-1">
+              <label htmlFor="auditoria-categoria" className="block text-xs text-[#949ba6] mb-1">
                 Categoria
               </label>
               <select
-                id="inventario-categoria"
+                id="auditoria-categoria"
                 value={categoriaId}
                 onChange={(e) => {
                   setCategoriaId(e.target.value);
@@ -211,18 +211,18 @@ export function InventarioView() {
                 <option value="">Escolha a categoria</option>
                 {categorias.map((c) => (
                   <option key={c.id} value={c.id} disabled={categoriasAbertas.has(c.id)}>
-                    {categoriasAbertas.has(c.id) ? `${c.nome} (inventário aberto)` : c.nome}
+                    {categoriasAbertas.has(c.id) ? `${c.nome} (auditoria aberta)` : c.nome}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label htmlFor="inventario-observacao" className="block text-xs text-[#949ba6] mb-1">
+              <label htmlFor="auditoria-observacao" className="block text-xs text-[#949ba6] mb-1">
                 Observação (opcional)
               </label>
               <input
-                id="inventario-observacao"
+                id="auditoria-observacao"
                 value={observacao}
                 maxLength={255}
                 onChange={(e) => setObservacao(e.target.value)}
@@ -232,7 +232,7 @@ export function InventarioView() {
             </div>
 
             <p className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
-              Enquanto o inventário estiver aberto, saídas, retiradas e estornos
+              Enquanto a auditoria estiver aberta, saídas, retiradas e estornos
               {categoriaEscolhida ? ` de ${categoriaEscolhida.nome}` : ' da categoria'} ficam bloqueados. Entradas
               continuam valendo.
             </p>

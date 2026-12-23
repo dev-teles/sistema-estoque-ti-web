@@ -103,7 +103,7 @@ export interface Reserva {
 
 export type StatusAuditoria = 'em_andamento' | 'finalizada';
 
-/** Inventário (auditoria) de uma categoria. */
+/** Auditoria de estoque de uma categoria. */
 export interface Auditoria {
   id: number;
   categoria_id: number;

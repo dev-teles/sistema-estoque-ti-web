@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, mensagemDeErro } from '../../services/api';
 import { formatarData } from '../../utils/format';
 import { Aviso } from '../../components/ui/Aviso';
 import { LinhasCarregando } from '../../components/ui/Carregando';
 import type { Auditoria, ItemAuditoria, Reconciliacao } from '../../types/estoque';
-import { Diferenca, SituacaoInventario } from './SituacaoInventario';
+import { Diferenca, SituacaoAuditoria } from './SituacaoAuditoria';
+import { guardarRascunho, lerRascunho, type Rascunho } from '../../utils/rascunhoAuditoria';
 
 type AuditoriaDetalhada = Auditoria & { itens: ItemAuditoria[] };
 
@@ -15,13 +16,13 @@ const texto = (n: number | null | undefined) => (n === null || n === undefined ?
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /**
- * Um inventário: em andamento, a contagem cega (sem o saldo do sistema), a conferência das diferenças e o
- * fechamento; finalizado, o resultado só para leitura.
+ * Uma auditoria: em andamento, a contagem cega (sem o saldo do sistema), a conferência das diferenças e o
+ * fechamento; finalizada, o resultado só para leitura.
  */
-export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: number; onVoltar: () => void }) {
+export function AuditoriaDetalhe({ auditoriaId, onVoltar }: { auditoriaId: number; onVoltar: () => void }) {
   const qc = useQueryClient();
-  // O que foi digitado e ainda não foi salvo, por item.
-  const [rascunho, setRascunho] = useState<Record<number, string>>({});
+  // O que foi digitado e ainda não foi salvo, por item. Volta do navegador ao reabrir a auditoria.
+  const [rascunho, setRascunho] = useState<Rascunho>(() => lerRascunho(auditoriaId));
   const [conferindo, setConferindo] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -33,6 +34,11 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
     queryFn: async () => (await api.get<{ data: AuditoriaDetalhada }>(`/auditorias/${auditoriaId}`)).data.data,
   });
   const emAndamento = auditoria?.status === 'em_andamento';
+
+  // Guarda a contagem por salvar a cada mudança. Numa auditoria finalizada (aqui ou por outra pessoa) não há o que guardar.
+  useEffect(() => {
+    guardarRascunho(auditoriaId, auditoria && !emAndamento ? {} : rascunho);
+  }, [auditoriaId, auditoria, emAndamento, rascunho]);
   const itens = auditoria?.itens ?? [];
 
   const { data: reconciliacao, isFetching: carregandoConferencia, isError: falhouConferencia } = useQuery({
@@ -66,7 +72,7 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
   });
 
   const finalizar = useMutation({
-    mutationKey: ['finalizar-inventario'],
+    mutationKey: ['finalizar-auditoria'],
     mutationFn: async () =>
       (await api.post<{ ajustes: unknown[] }>(`/auditorias/${auditoriaId}/finalizar`)).data,
     onSuccess: async (resposta) => {
@@ -77,9 +83,9 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
       await qc.invalidateQueries({ queryKey: ['auditoria', auditoriaId] });
       setConfirmando(false);
       setConferindo(false);
-      setAviso(`Inventário finalizado: ${plural(resposta.ajustes.length, 'ajuste', 'ajustes')} no estoque.`);
+      setAviso(`Auditoria finalizada: ${plural(resposta.ajustes.length, 'ajuste', 'ajustes')} no estoque.`);
     },
-    onError: (err) => setErroFinalizar(mensagemDeErro(err, 'Não foi possível finalizar o inventário.')),
+    onError: (err) => setErroFinalizar(mensagemDeErro(err, 'Não foi possível finalizar a auditoria.')),
   });
 
   const digitar = (itemId: number, valor: string) => {
@@ -106,7 +112,7 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
 
   const voltar = (
     <button type="button" onClick={onVoltar} className="text-xs text-[#949ba6] hover:text-[#d4a359] cursor-pointer">
-      ← Voltar aos inventários
+      ← Voltar às auditorias
     </button>
   );
 
@@ -114,7 +120,7 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
     return (
       <div className="space-y-4">
         {voltar}
-        <Aviso tipo="erro">Não foi possível abrir o inventário.</Aviso>
+        <Aviso tipo="erro">Não foi possível abrir a auditoria.</Aviso>
       </div>
     );
   }
@@ -129,24 +135,24 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
         {voltar}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-[#f1ede4]">Inventário{categoria && ` · ${categoria}`}</h1>
+            <h1 className="text-3xl font-bold text-[#f1ede4]">Auditoria{categoria && ` · ${categoria}`}</h1>
             {auditoria && (
               <p className="text-xs text-[#949ba6] mt-1">
-                Iniciado em {formatarData(auditoria.created_at)}
+                Iniciada em {formatarData(auditoria.created_at)}
                 {auditoria.iniciador && ` por ${auditoria.iniciador.name}`}
-                {auditoria.finalizada_em && ` • finalizado em ${formatarData(auditoria.finalizada_em)}`}
+                {auditoria.finalizada_em && ` • finalizada em ${formatarData(auditoria.finalizada_em)}`}
                 {auditoria.finalizador && ` por ${auditoria.finalizador.name}`}
               </p>
             )}
             {auditoria?.observacao && <p className="text-xs text-[#f1ede4] mt-1">{auditoria.observacao}</p>}
           </div>
-          {auditoria && <SituacaoInventario status={auditoria.status} />}
+          {auditoria && <SituacaoAuditoria status={auditoria.status} />}
         </div>
       </div>
 
       {emAndamento && (
         <p className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
-          Saídas, retiradas e estornos de {categoria} estão bloqueados até o inventário ser finalizado. Entradas
+          Saídas, retiradas e estornos de {categoria} estão bloqueados até a auditoria ser finalizada. Entradas
           continuam valendo e não contam como diferença.
         </p>
       )}
@@ -320,7 +326,7 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
                 }}
                 className="px-4 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-default"
               >
-                Finalizar inventário
+                Finalizar auditoria
               </button>
             </div>
           )}
@@ -378,13 +384,15 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
             <div className="border-b border-[#1f2633] pb-3">
               <span className="text-xs font-semibold text-[#d4a359]">Finalizar</span>
               <h3 id="titulo-finalizar" className="text-xl font-bold text-[#f1ede4] mt-0.5">
-                Inventário de {categoria}
+                Auditoria de {categoria}
               </h3>
             </div>
             <p className="text-sm text-[#f1ede4]">
               {reconciliacao.resumo.itens_contados === 0
-                ? 'Nenhum item foi contado: o inventário será encerrado sem ajustes.'
-                : `Serão gerados ${plural(reconciliacao.resumo.itens_divergentes, 'ajuste', 'ajustes')} no estoque, um por item com diferença.`}{' '}
+                ? 'Nenhum item foi contado: a auditoria será encerrada sem ajustes.'
+                : reconciliacao.resumo.itens_divergentes === 0
+                  ? 'Nenhuma diferença encontrada: a auditoria será encerrada sem ajustes.'
+                  : `Serão gerados ${plural(reconciliacao.resumo.itens_divergentes, 'ajuste', 'ajustes')} no estoque, um por item com diferença.`}{' '}
               A categoria volta a aceitar saídas.
             </p>
             <p className="text-xs text-[#f87171]">Isso não pode ser desfeito.</p>
@@ -403,7 +411,7 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
                 type="button"
                 disabled={finalizar.isPending}
                 onClick={() => {
-                  if (qc.isMutating({ mutationKey: ['finalizar-inventario'] }) === 0) finalizar.mutate();
+                  if (qc.isMutating({ mutationKey: ['finalizar-auditoria'] }) === 0) finalizar.mutate();
                 }}
                 className="px-4 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer disabled:opacity-50"
               >
