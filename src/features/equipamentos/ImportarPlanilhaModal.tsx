@@ -141,7 +141,7 @@ export function ImportarPlanilhaModal({ onFechar, onImportado }: Props) {
         )}
 
         <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
-          <button
+          <button data-fechar-janela
             type="button"
             disabled={importar.isPending}
             onClick={onFechar}

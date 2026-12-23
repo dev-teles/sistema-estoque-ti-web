@@ -30,6 +30,8 @@ export function EstoqueView() {
   const [setorDestino, setSetorDestino] = useState('');
   const [pessoaDestino, setPessoaDestino] = useState('');
   const [justificativa, setJustificativa] = useState('');
+  // Valor unitário da entrada (opcional): alimenta "Valor Entradas (R$)" do fechamento mensal.
+  const [valorUnitario, setValorUnitario] = useState('');
   const [msgErro, setMsgErro] = useState('');
   const [modalClinicas, setModalClinicas] = useState(false);
   const aceitaSetor = useAceitaSetor(clinicaId);
@@ -56,6 +58,7 @@ export function EstoqueView() {
     setBuscandoAuvo(false);
     setItemAcao({ unidade, tipo });
     setQuantidade(1);
+    setValorUnitario('');
     setMotivo('consumo');
     setTaskIdAuvo('');
     setClinicaId('');
@@ -148,6 +151,7 @@ export function EstoqueView() {
         await api.post('/estoque/entrada', {
           item_id,
           quantidade,
+          valor_unitario: valorUnitario ? Number(valorUnitario.replace(',', '.')) : undefined,
           justificativa: justificativa || undefined,
         });
       } else {
@@ -485,6 +489,25 @@ export function EstoqueView() {
               />
             </div>
 
+            {itemAcao.tipo === 'entrada' && (
+              <div>
+                <label htmlFor="valor-unitario" className="block text-xs text-[#949ba6] mb-1">
+                  Valor unitário (R$, opcional)
+                </label>
+                <input
+                  id="valor-unitario"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  inputMode="decimal"
+                  placeholder="Ex: 49,90"
+                  value={valorUnitario}
+                  onChange={(e) => setValorUnitario(e.target.value)}
+                  className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+                />
+              </div>
+            )}
+
             {itemAcao.tipo === 'saida' && (
               <>
                 <div>
@@ -582,7 +605,7 @@ export function EstoqueView() {
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
-              <button
+              <button data-fechar-janela
                 type="button"
                 onClick={() => setItemAcao(null)}
                 className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"
@@ -642,6 +665,7 @@ export function EstoqueView() {
                 inputMode="numeric"
                 maxLength={4}
                 pattern="\d{4}"
+                title="Use exatamente 4 dígitos (ex: 2136)."
                 placeholder="Ex: 2136"
                 value={novoNumeroSerie}
                 onChange={(e) => setNovoNumeroSerie(e.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -711,7 +735,14 @@ export function EstoqueView() {
               <Aviso tipo="erro">{erroNovoItem}</Aviso>
             )}
 
-            {itemEditando && confirmandoInativar && (
+            {itemEditando && confirmandoInativar && (itemEditando.saldo_reservado ?? 0) > 0 && (
+              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171] aviso-entra">
+                Este item tem {itemEditando.saldo_reservado} reservado(s) em Retiradas. Entregue ou cancele essas
+                retiradas antes de inativá-lo.
+              </div>
+            )}
+
+            {itemEditando && confirmandoInativar && !itemEditando.saldo_reservado && (
               <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c] aviso-entra">
                 {itemEditando.saldo_fisico > 0
                   ? `Este item ainda tem ${itemEditando.saldo_fisico} em estoque e deixará de aparecer nas listas. `
@@ -724,7 +755,8 @@ export function EstoqueView() {
               {itemEditando ? (
                 <button
                   type="button"
-                  disabled={inativarItem.isPending}
+                  // Com retirada pendente a API recusa a inativação: o aviso acima já explica o que fazer.
+                  disabled={inativarItem.isPending || (confirmandoInativar && (itemEditando.saldo_reservado ?? 0) > 0)}
                   onClick={() =>
                     confirmandoInativar ? inativarItem.mutate(itemEditando.item.id) : setConfirmandoInativar(true)
                   }
@@ -737,7 +769,7 @@ export function EstoqueView() {
               )}
 
               <div className="flex gap-2">
-                <button
+                <button data-fechar-janela
                   type="button"
                   onClick={() => {
                     setItemEditando(null);
@@ -798,7 +830,7 @@ export function EstoqueView() {
             </div>
 
             <div className="flex justify-end pt-2 border-t border-[#1f2633]">
-              <button
+              <button data-fechar-janela
                 type="button"
                 onClick={() => setModalInativos(false)}
                 className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"

@@ -233,14 +233,14 @@ export function AuditoriaView() {
 
             <p className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
               Enquanto a auditoria estiver aberta, saídas, retiradas e estornos
-              {categoriaEscolhida ? ` de ${categoriaEscolhida.nome}` : ' da categoria'} ficam bloqueados. Entradas
-              continuam valendo.
+              {categoriaEscolhida ? ` de ${categoriaEscolhida.nome}` : ' da categoria'} ficam bloqueados, e nenhum item
+              pode ser criado, movido, inativado ou restaurado nela. Entradas continuam valendo.
             </p>
 
             {erroInicio && <Aviso tipo="erro">{erroInicio}</Aviso>}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
-              <button
+              <button data-fechar-janela
                 type="button"
                 onClick={fecharJanela}
                 className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"

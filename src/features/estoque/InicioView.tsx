@@ -29,6 +29,7 @@ export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
   });
 
   const confirmarEntrega = useMutation({
+    mutationKey: ['entregar-inicio'],
     mutationFn: (id: number) => api.post(`/reservas/${id}/confirmar`),
     onSuccess: () => {
       setErro('');
@@ -129,15 +130,30 @@ export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
                       {r.quantidade}x {r.item?.nome}
                     </p>
                     <p className="text-xs text-[#949ba6] truncate">{r.solicitante}</p>
+                    {!r.clinica_id && <p className="text-xs text-[#e5a93c]">Sem clínica</p>}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => confirmarEntrega.mutate(r.id)}
-                    disabled={confirmarEntrega.isPending}
-                    className="px-3 py-1.5 border border-[#2d3748] bg-[#090b0f] hover:border-[#34d399] hover:text-[#34d399] text-xs font-medium text-[#f1ede4] cursor-pointer shrink-0 transition-colors"
-                  >
-                    Entregar
-                  </button>
+                  {r.clinica_id ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // isMutating é síncrono: barra o clique duplo antes de o botão ser desabilitado.
+                        if (qc.isMutating({ mutationKey: ['entregar-inicio'] }) === 0) confirmarEntrega.mutate(r.id);
+                      }}
+                      disabled={confirmarEntrega.isPending}
+                      className="px-3 py-1.5 border border-[#2d3748] bg-[#090b0f] hover:border-[#34d399] hover:text-[#34d399] text-xs font-medium text-[#f1ede4] cursor-pointer shrink-0 transition-colors"
+                    >
+                      Entregar
+                    </button>
+                  ) : (
+                    // Reserva vinda do Auvo: a clínica é escolhida na entrega, na tela Retiradas.
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('reservas')}
+                      className="px-3 py-1.5 border border-[#e5a93c]/40 bg-[#090b0f] hover:border-[#e5a93c] text-xs font-medium text-[#e5a93c] cursor-pointer shrink-0 transition-colors"
+                    >
+                      Escolher clínica
+                    </button>
+                  )}
                 </div>
               ))
             )}
@@ -186,7 +202,7 @@ export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
                     </div>
                   </div>
                   <span className="text-sm font-semibold text-[#f1ede4] shrink-0">
-                    {m.quantidade} un
+                    {m.quantidade} {m.item?.unidade_medida ?? 'un'}
                   </span>
                 </div>
               );

@@ -5,9 +5,11 @@ import { formatarData } from '../../utils/format';
 import type { PaginatedResponse, Role, Usuario } from '../../types/estoque';
 import { LinhasCarregando } from '../../components/ui/Carregando';
 import { Aviso } from '../../components/ui/Aviso';
+import { useAuth } from '../../hooks/useAuth';
 
 export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   const qc = useQueryClient();
+  const { recarregarUsuario } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,6 +30,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
 
   // Modal de Confirmação Ativo / Inativo
   const [usuarioConfirmandoStatus, setUsuarioConfirmandoStatus] = useState<Usuario | null>(null);
+  // Trocar o perfil muda o que a pessoa pode fazer: pede confirmação, como ativar/desativar.
+  const [trocaDePerfil, setTrocaDePerfil] = useState<{ usuario: Usuario; role: Role } | null>(null);
 
   const { data: usuarios, isError: falhouUsuarios } = useQuery({
     queryKey: ['usuarios'],
@@ -65,10 +69,12 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
     onSuccess: (_, { id }) => {
       qc.invalidateQueries({ queryKey: ['usuarios'] });
       setUsuarioConfirmandoStatus(null);
+      setTrocaDePerfil(null);
       setMsgReset({ id, texto: 'Atualizado.', ok: true });
     },
     onError: (err: any, { id }) => {
       setUsuarioConfirmandoStatus(null);
+      setTrocaDePerfil(null);
       setMsgReset({
         id,
         texto: mensagemDeErro(err, 'Erro ao atualizar.'),
@@ -93,6 +99,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
     onSuccess: () => {
       const id = usuarioEditando?.id ?? 0;
       qc.invalidateQueries({ queryKey: ['usuarios'] });
+      // O nome e o e-mail da própria conta também aparecem no topo da tela.
+      if (id === currentUserId) recarregarUsuario().catch(() => {});
       setUsuarioEditando(null);
       setEditPassword('');
       setEditConfirmacao('');
@@ -105,6 +113,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   });
 
   const criarUsuario = useMutation({
+    mutationKey: ['criar-usuario'],
     mutationFn: async () => {
       await api.post('/usuarios', { name, email, password, role });
     },
@@ -150,7 +159,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               setErro('A confirmação não é igual à senha.');
               return;
             }
-            criarUsuario.mutate();
+            // O Enter passa pelo botão desabilitado: um segundo envio diria "e-mail já cadastrado" após criar a conta.
+            if (qc.isMutating({ mutationKey: ['criar-usuario'] }) === 0) criarUsuario.mutate();
           }}
           className="lg:col-span-4 bg-[#0e1218] p-6 border border-[#1f2633] space-y-4 h-fit"
         >
@@ -281,9 +291,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
                         aria-label={`Perfil de ${u.name}`}
                         disabled={ehProprio || atualizarConta.isPending}
                         value={u.role}
-                        onChange={(e) =>
-                          atualizarConta.mutate({ id: u.id, payload: { role: e.target.value as Role } })
-                        }
+                        onChange={(e) => setTrocaDePerfil({ usuario: u, role: e.target.value as Role })}
                         className="border border-[#d4a359]/40 bg-[#d4a359]/10 px-2 py-1 text-xs font-medium text-[#d4a359] focus:outline-none focus:border-[#d4a359] disabled:opacity-60"
                       >
                         <option value="gestor" className="bg-[#090b0f] text-[#f1ede4]">
@@ -422,7 +430,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               <h3 className="text-lg font-bold text-[#f1ede4]">
                 Editar Usuário da Equipe
               </h3>
-              <button
+              <button data-fechar-janela
                 type="button"
                 onClick={() => setUsuarioEditando(null)}
                 className="px-2 py-0.5 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"
@@ -523,6 +531,47 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
         </div>
       )}
 
+      {/* Modal: Confirmação para trocar o perfil */}
+      {trocaDePerfil && (
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4">
+            <h3 className="text-lg font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">Confirmar Troca de Perfil</h3>
+
+            <p className="text-sm text-[#949ba6] leading-relaxed">
+              Mudar o perfil de <strong className="text-[#f1ede4]">{trocaDePerfil.usuario.name}</strong> (
+              {trocaDePerfil.usuario.email}) para{' '}
+              <strong className="text-[#d4a359]">{trocaDePerfil.role === 'admin' ? 'Admin TI' : 'Operador de TI'}</strong>?
+              <span className="block mt-2 text-xs text-[#5e6673]">
+                {trocaDePerfil.role === 'admin'
+                  ? 'Admin TI também gerencia a Equipe de TI e vê o registro de acessos.'
+                  : 'Operador de TI deixa de ver a Equipe de TI e o registro de acessos.'}
+              </span>
+            </p>
+
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#1f2633]">
+              <button data-fechar-janela
+                type="button"
+                disabled={atualizarConta.isPending}
+                onClick={() => setTrocaDePerfil(null)}
+                className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={atualizarConta.isPending}
+                onClick={() =>
+                  atualizarConta.mutate({ id: trocaDePerfil.usuario.id, payload: { role: trocaDePerfil.role } })
+                }
+                className="px-5 py-2 font-semibold text-xs cursor-pointer transition-colors disabled:opacity-50 bg-[#d4a359] hover:bg-[#c29149] text-[#090b0f]"
+              >
+                {atualizarConta.isPending ? 'Processando...' : 'Sim, Mudar Perfil'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal: Confirmação para Ativar / Desativar Usuário */}
       {usuarioConfirmandoStatus && (
         <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
@@ -554,7 +603,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
             </p>
 
             <div className="flex justify-end gap-2.5 pt-2 border-t border-[#1f2633]">
-              <button
+              <button data-fechar-janela
                 type="button"
                 disabled={atualizarConta.isPending}
                 onClick={() => setUsuarioConfirmandoStatus(null)}

@@ -77,7 +77,7 @@ export function Header({
             />
           </button>
 
-          <nav className="order-last lg:order-none w-full lg:w-auto flex items-center lg:h-full overflow-x-auto no-scrollbar border-t lg:border-t-0 lg:border-x border-[#1f2633]/60 lg:px-1 xl:px-4">
+          <nav className="order-last lg:order-none w-full lg:w-auto flex items-center lg:h-full overflow-x-auto no-scrollbar xl:shrink-0 border-t lg:border-t-0 lg:border-x border-[#1f2633]/60 lg:px-1 xl:px-4">
             {abas
               .filter((a) => a.visivel)
               .map((item) => {
@@ -87,7 +87,7 @@ export function Header({
                     key={item.id}
                     type="button"
                     onClick={() => onSelectAba(item.id)}
-                    className={`relative h-11 lg:h-20 px-2.5 lg:px-2 xl:px-5 flex items-center text-[13px] xl:text-sm whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`relative h-11 lg:h-20 px-2.5 lg:px-2 xl:px-4 flex items-center text-[13px] xl:text-sm whitespace-nowrap transition-colors cursor-pointer ${
                       ativo
                         ? 'text-[#f1ede4] font-semibold'
                         : 'text-[#949ba6] hover:text-[#f1ede4]'
@@ -102,12 +102,13 @@ export function Header({
               })}
           </nav>
 
-          <div className="flex items-center gap-4 shrink-0">
-            <div className="text-right hidden xl:block">
-              <p className="text-xs font-semibold text-[#f1ede4] leading-tight">
+          {/* O menu não encolhe (xl:shrink-0): quem cede espaço é o nome, que é cortado com "…". */}
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="text-right hidden xl:block min-w-0 max-w-[160px]">
+              <p className="text-xs font-semibold text-[#f1ede4] leading-tight truncate" title={user.name}>
                 {user.name}
               </p>
-              <p className="text-[11px] text-[#d4a359] mt-0.5">
+              <p className="text-[11px] text-[#d4a359] mt-0.5 truncate">
                 {user.role_label}
               </p>
             </div>
@@ -122,7 +123,7 @@ export function Header({
                 setConfirmarSenha('');
                 setModalSenha(true);
               }}
-              className="px-3 py-2 border border-[#2d3748] bg-[#0e1218] hover:border-[#d4a359] hover:text-[#d4a359] text-xs font-medium text-[#949ba6] transition-colors cursor-pointer"
+              className="shrink-0 px-3 py-2 border border-[#2d3748] bg-[#0e1218] hover:border-[#d4a359] hover:text-[#d4a359] text-xs font-medium text-[#949ba6] transition-colors cursor-pointer"
             >
               Senha
             </button>
@@ -130,7 +131,7 @@ export function Header({
             <button
               type="button"
               onClick={onLogout}
-              className="px-3.5 py-2 border border-[#2d3748] bg-[#0e1218] hover:border-[#f87171]/60 hover:text-[#f87171] text-xs font-medium text-[#949ba6] transition-colors cursor-pointer"
+              className="shrink-0 px-3.5 py-2 border border-[#2d3748] bg-[#0e1218] hover:border-[#f87171]/60 hover:text-[#f87171] text-xs font-medium text-[#949ba6] transition-colors cursor-pointer"
             >
               Sair
             </button>
@@ -195,7 +196,7 @@ export function Header({
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
-              <button
+              <button data-fechar-janela
                 type="button"
                 onClick={() => setModalSenha(false)}
                 className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"

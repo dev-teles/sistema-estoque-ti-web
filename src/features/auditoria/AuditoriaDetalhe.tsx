@@ -7,6 +7,7 @@ import { LinhasCarregando } from '../../components/ui/Carregando';
 import type { Auditoria, ItemAuditoria, Reconciliacao } from '../../types/estoque';
 import { Diferenca, SituacaoAuditoria } from './SituacaoAuditoria';
 import { guardarRascunho, lerRascunho, type Rascunho } from '../../utils/rascunhoAuditoria';
+import { useAuth } from '../../hooks/useAuth';
 
 type AuditoriaDetalhada = Auditoria & { itens: ItemAuditoria[] };
 
@@ -21,8 +22,9 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  */
 export function AuditoriaDetalhe({ auditoriaId, onVoltar }: { auditoriaId: number; onVoltar: () => void }) {
   const qc = useQueryClient();
+  const usuarioId = useAuth().user?.id ?? 0;
   // O que foi digitado e ainda não foi salvo, por item. Volta do navegador ao reabrir a auditoria.
-  const [rascunho, setRascunho] = useState<Rascunho>(() => lerRascunho(auditoriaId));
+  const [rascunho, setRascunho] = useState<Rascunho>(() => lerRascunho(usuarioId, auditoriaId));
   const [conferindo, setConferindo] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -37,11 +39,16 @@ export function AuditoriaDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numbe
 
   // Guarda a contagem por salvar a cada mudança. Numa auditoria finalizada (aqui ou por outra pessoa) não há o que guardar.
   useEffect(() => {
-    guardarRascunho(auditoriaId, auditoria && !emAndamento ? {} : rascunho);
-  }, [auditoriaId, auditoria, emAndamento, rascunho]);
+    guardarRascunho(usuarioId, auditoriaId, auditoria && !emAndamento ? {} : rascunho);
+  }, [usuarioId, auditoriaId, auditoria, emAndamento, rascunho]);
   const itens = auditoria?.itens ?? [];
 
-  const { data: reconciliacao, isFetching: carregandoConferencia, isError: falhouConferencia } = useQuery({
+  const {
+    data: reconciliacao,
+    isFetching: carregandoConferencia,
+    isError: falhouConferencia,
+    refetch: reconferir,
+  } = useQuery({
     queryKey: ['auditoria', auditoriaId, 'reconciliacao'],
     queryFn: async () =>
       (await api.get<{ data: Reconciliacao }>(`/auditorias/${auditoriaId}/reconciliacao`)).data.data,
@@ -320,9 +327,11 @@ export function AuditoriaDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numbe
               <button
                 type="button"
                 disabled={carregandoConferencia}
-                onClick={() => {
+                onClick={async () => {
                   setErroFinalizar('');
-                  setConfirmando(true);
+                  // Outra pessoa pode ter mudado a contagem depois da conferência: o resumo da janela tem de ser o de agora.
+                  const { isError } = await reconferir();
+                  if (!isError) setConfirmando(true);
                 }}
                 className="px-4 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-default"
               >
@@ -400,7 +409,7 @@ export function AuditoriaDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numbe
             {erroFinalizar && <Aviso tipo="erro">{erroFinalizar}</Aviso>}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
-              <button
+              <button data-fechar-janela
                 type="button"
                 onClick={() => setConfirmando(false)}
                 className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"

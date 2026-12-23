@@ -10,6 +10,8 @@ interface AuthContextData {
   loading: boolean;
   login: (email: string, password: string, website?: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Relê a própria conta: depois de editar o próprio nome ou e-mail na Equipe, o topo da tela acompanha. */
+  recarregarUsuario: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextData | undefined>(undefined);
@@ -46,6 +48,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(res.data.user);
   };
 
+  const recarregarUsuario = async () => {
+    const res = await api.get<{ data: Usuario }>('/auth/me');
+    setUser(res.data.data);
+  };
+
   const logout = async () => {
     try {
       await api.post('/auth/logout');
@@ -56,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, recarregarUsuario }}>
       {children}
     </AuthContext.Provider>
   );

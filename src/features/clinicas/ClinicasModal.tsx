@@ -19,8 +19,8 @@ export function ClinicasModal({ onClose }: { onClose: () => void }) {
   const [erro, setErro] = useState('');
 
   const aoSalvar = () => {
-    // Histórico e reservas mostram o nome da clínica.
-    for (const key of ['clinicas', 'movimentacoes', 'reservas']) {
+    // Histórico, reservas e equipamentos mostram o nome da clínica.
+    for (const key of ['clinicas', 'movimentacoes', 'reservas', 'equipamentos']) {
       qc.invalidateQueries({ queryKey: [key] });
     }
     setErro('');
@@ -196,7 +196,7 @@ export function ClinicasModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="flex justify-end pt-2 border-t border-[#1f2633]">
-          <button
+          <button data-fechar-janela
             type="button"
             onClick={onClose}
             className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"

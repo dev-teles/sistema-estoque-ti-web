@@ -588,7 +588,7 @@ export function EquipamentosView() {
               <h3 className="text-lg font-bold text-[#f1ede4]">
                 {editando ? 'Editar / Transferir Equipamento' : 'Novo Equipamento'}
               </h3>
-              <button
+              <button data-fechar-janela
                 type="button"
                 onClick={() => setModalAberto(false)}
                 className="px-2 py-0.5 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"
@@ -657,6 +657,7 @@ export function EquipamentosView() {
                   inputMode="numeric"
                   maxLength={4}
                   pattern="\d{4}"
+                  title="Use exatamente 4 dígitos (ex: 2136)."
                   placeholder="Ex: 2136"
                   value={patrimonio}
                   onChange={(e) => setPatrimonio(e.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -812,7 +813,7 @@ export function EquipamentosView() {
               <Aviso tipo="erro">{mensagemDeErro(removerEquipamento.error, 'Não foi possível excluir o equipamento.')}</Aviso>
             )}
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
-              <button
+              <button data-fechar-janela
                 type="button"
                 onClick={() => setExcluindo(null)}
                 className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"

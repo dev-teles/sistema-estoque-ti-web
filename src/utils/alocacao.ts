@@ -49,12 +49,6 @@ export function formatarVinculo(naSede: boolean, setor: string, pessoa: string):
   return supervisora ? `Supervisora: ${supervisora}`.slice(0, 150) : '';
 }
 
-/**
- * Formata o vínculo do equipamento/movimentação para envio à API:
- * - Setor + Pessoa -> "Setor: <setor> • Pessoa: <pessoa>"
- * - Apenas Setor   -> "Setor: <setor>"
- * - Apenas Pessoa  -> "<pessoa>"
- */
 /** Desfaz formatarVinculo: separa setor e pessoa (ou supervisora) do texto gravado. */
 export function lerVinculo(texto: string): { setor: string; pessoa: string } {
   const t = texto.trim();
@@ -67,7 +61,13 @@ export function lerVinculo(texto: string): { setor: string; pessoa: string } {
   return { setor: '', pessoa: t };
 }
 
-export function formatarVinculoDestino(setor: string, pessoa: string): string {
+/**
+ * Vínculo na Sede, como vai para a API:
+ * - Setor + Pessoa -> "Setor: <setor> • Pessoa: <pessoa>"
+ * - Apenas Setor   -> "Setor: <setor>"
+ * - Apenas Pessoa  -> "<pessoa>"
+ */
+function formatarVinculoDestino(setor: string, pessoa: string): string {
   const s = setor.trim();
   const p = pessoa.trim();
 

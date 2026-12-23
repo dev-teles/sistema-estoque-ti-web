@@ -13,7 +13,8 @@ export function useClinicas(todas = false) {
 
 /** Setor do prédio só vale na Sede (ou enquanto nenhuma clínica foi escolhida). */
 export function useAceitaSetor(clinicaId: string): boolean {
-  const { data } = useClinicas();
+  // Todas, inclusive as desativadas: uma retirada antiga pode estar numa delas, e a Sede nunca é desativada.
+  const { data } = useClinicas(true);
   const clinica = data?.find((c) => String(c.id) === clinicaId);
   return !clinica || clinica.sede;
 }

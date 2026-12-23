@@ -40,6 +40,18 @@ function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
     window.scrollTo({ top: 0 });
   }, [aba]);
 
+  // Esc fecha a janela de cima pelo próprio botão de fechar dela (marcado com data-fechar-janela):
+  // se ele estiver desabilitado enquanto algo é salvo, o Esc também não fecha.
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return; // a busca de item usa o Esc para fechar a lista dela
+      const janelas = document.querySelectorAll('.janela-fundo');
+      janelas[janelas.length - 1]?.querySelector<HTMLButtonElement>('[data-fechar-janela]')?.click();
+    };
+    window.addEventListener('keydown', aoTeclar);
+    return () => window.removeEventListener('keydown', aoTeclar);
+  }, []);
+
   const ehAdmin = user.role === 'admin';
 
   return (

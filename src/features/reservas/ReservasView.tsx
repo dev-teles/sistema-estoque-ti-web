@@ -24,6 +24,8 @@ export function ReservasView() {
   const [setor, setSetor] = useState('');
   const [pessoa, setPessoa] = useState('');
   const [formaRetirada, setFormaRetirada] = useState('');
+  // Texto que já estava na retirada além da forma de retirada (ex.: a orientação da tarefa do Auvo): a edição o mantém.
+  const [orientacao, setOrientacao] = useState('');
   const [buscandoAuvo, setBuscandoAuvo] = useState(false);
   const [avisoAuvo, setAvisoAuvo] = useState('');
   const [auvoDemo, setAuvoDemo] = useState(false);
@@ -32,6 +34,8 @@ export function ReservasView() {
   // Reserva sem clínica (ex.: vinda do Auvo) aguardando a escolha da clínica para a entrega.
   const aceitaSetor = useAceitaSetor(clinicaId);
   const naSede = aceitaSetor && !!clinicaId;
+  // Na Sede é sempre retirada na sala do TI (inclusive em retirada antiga gravada sem essa informação).
+  const formaEfetiva = naSede ? RETIRADA_TI : formaRetirada;
   const { data: clinicasAtivas } = useClinicas();
   const [entregando, setEntregando] = useState<Reserva | null>(null);
   // Retirada pendente carregada no formulário para edição (null: formulário de nova reserva).
@@ -80,7 +84,9 @@ export function ReservasView() {
     mutationFn: async () => {
       const setorValido = aceitaSetor ? setor : '';
       // Numa clínica, sem supervisora informada, o solicitante é a própria clínica.
-      const nomeClinica = clinicasAtivas?.find((c) => String(c.id) === clinicaId)?.nome ?? '';
+      const nomeClinica =
+        clinicasAtivas?.find((c) => String(c.id) === clinicaId)?.nome ??
+        (editando?.clinica && String(editando.clinica.id) === clinicaId ? editando.clinica.nome : '');
       const solicitanteFormatado =
         formatarVinculo(aceitaSetor, setorValido, pessoa) || (aceitaSetor ? '' : nomeClinica.slice(0, 150));
       if (!itemId) {
@@ -92,7 +98,7 @@ export function ReservasView() {
       if (!solicitanteFormatado) {
         throw new Error('Informe ao menos o Setor (ou a Pessoa).');
       }
-      if (!formaRetirada) {
+      if (!formaEfetiva) {
         throw new Error('Escolha se é retirada na sala do TI ou entrega na clínica.');
       }
       if (setorValido.trim()) {
@@ -103,7 +109,7 @@ export function ReservasView() {
         quantidade,
         solicitante: solicitanteFormatado,
         clinica_id: Number(clinicaId),
-        observacao: formaRetirada,
+        observacao: (orientacao ? `${formaEfetiva} — ${orientacao}` : formaEfetiva).slice(0, 255),
       };
       if (editando) await api.put(`/reservas/${editando.id}`, dados);
       else await api.post('/reservas', dados);
@@ -122,6 +128,7 @@ export function ReservasView() {
       setSetor('');
       setPessoa('');
       setFormaRetirada('');
+      setOrientacao('');
       setTaskIdAuvo('');
       setAvisoAuvo('');
       setQuantidade(1);
@@ -164,6 +171,7 @@ export function ReservasView() {
     setSetor('');
     setPessoa('');
     setFormaRetirada('');
+    setOrientacao('');
     setTaskIdAuvo('');
     setAvisoAuvo('');
     setErro('');
@@ -180,7 +188,10 @@ export function ReservasView() {
     setClinicaId(r.clinica_id ? String(r.clinica_id) : '');
     setSetor(vinculo.setor);
     setPessoa(pessoaGravada);
-    setFormaRetirada(r.observacao === RETIRADA_TI || r.observacao === ENTREGA_CLINICA ? r.observacao : '');
+    const observacao = r.observacao ?? '';
+    const forma = [RETIRADA_TI, ENTREGA_CLINICA].find((f) => observacao === f || observacao.startsWith(`${f} — `)) ?? '';
+    setFormaRetirada(forma);
+    setOrientacao(forma ? observacao.slice(forma.length + 3) : observacao);
     setTaskIdAuvo('');
     setAvisoAuvo('');
     setErro('');
@@ -246,6 +257,7 @@ export function ReservasView() {
           <SeletorClinica
             id="clinica-reserva"
             value={clinicaId}
+            atual={editando?.clinica}
             onChange={(id, clinica) => {
               setClinicaId(id);
               if (clinica && !clinica.sede) setSetor('');
@@ -324,7 +336,7 @@ export function ReservasView() {
             <select
               id="forma-retirada"
               required
-              value={formaRetirada}
+              value={formaEfetiva}
               onChange={(e) => setFormaRetirada(e.target.value)}
               disabled={naSede}
               className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359] disabled:opacity-70"
@@ -333,6 +345,11 @@ export function ReservasView() {
               <option value={RETIRADA_TI}>{RETIRADA_TI}</option>
               <option value={ENTREGA_CLINICA}>{ENTREGA_CLINICA}</option>
             </select>
+            {orientacao && (
+              <p className="mt-1 text-[11px] text-[#949ba6]">
+                Observação mantida ao salvar: <span className="text-[#d4a359]/90">{orientacao}</span>
+              </p>
+            )}
           </div>
 
           {erro && (
@@ -478,7 +495,7 @@ export function ReservasView() {
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
-              <button
+              <button data-fechar-janela
                 type="button"
                 onClick={() => setEntregando(null)}
                 className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"

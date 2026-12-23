@@ -93,7 +93,10 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
   // Formulário para adicionar item à lista
   const [modoAdicao, setModoAdicao] = useState<'catalogo' | 'avulso'>('catalogo');
   const [itemCatalogoId, setItemCatalogoId] = useState('');
-  const [qtdAdicao, setQtdAdicao] = useState(1);
+  // '' enquanto a pessoa apaga para digitar outro número; o campo é obrigatório e o envio usa no mínimo 1.
+  const [qtdAdicao, setQtdAdicao] = useState<number | ''>(1);
+  // Texto digitado nas quantidades da lista, só durante a edição: apagar o campo não vira 1 na hora.
+  const [qtdDigitada, setQtdDigitada] = useState<Record<string, string>>({});
   const [nomeAvulso, setNomeAvulso] = useState('');
   const [categoriaAvulsa, setCategoriaAvulsa] = useState('');
   const [unidadeAvulsa, setUnidadeAvulsa] = useState('un');
@@ -110,9 +113,19 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
   });
   const data = resposta?.data;
   const { data: clinicas } = useClinicas(true);
+  // O filtro de texto vale só para a página carregada.
+  const termoBusca = buscaDestino.trim().toLowerCase();
+  const visiveis = termoBusca
+    ? data?.filter((m) =>
+        [m.item?.nome, m.destino, m.justificativa, m.user?.name, m.clinica?.nome].some((campo) =>
+          (campo ?? '').toLowerCase().includes(termoBusca),
+        ),
+      )
+    : data;
 
   const { data: estoqueCatalogo } = useQuery({
-    queryKey: ['estoque-lista-compras'],
+    // Sob 'estoque': toda entrada, saída ou estorno que atualiza o estoque atualiza a lista junto.
+    queryKey: ['estoque', 'lista-compras'],
     enabled: modalLista && ehAdmin,
     queryFn: () => buscarTodasPaginas<UnidadeEstoque>('/estoque'),
   });
@@ -124,6 +137,7 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
   });
 
   const estornar = useMutation({
+    mutationKey: ['estornar'],
     mutationFn: async ({ movimentacao_id, justificativa }: { movimentacao_id: number; justificativa: string }) => {
       await api.post('/estoque/estorno', { movimentacao_id, justificativa });
     },
@@ -497,26 +511,14 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
             {!data && !falhouHistorico && (
               <LinhasCarregando colunas={9} />
             )}
-            {data?.length === 0 && (
+            {visiveis?.length === 0 && (
               <tr>
                 <td colSpan={9} className="p-8 text-center text-xs text-[#5e6673]">
-                  Nenhuma movimentação encontrada.
+                  {data?.length ? 'Nada combina com o filtro.' : 'Nenhuma movimentação encontrada.'}
                 </td>
               </tr>
             )}
-            {data
-              ?.filter((m) => {
-                const termo = buscaDestino.trim().toLowerCase();
-                if (!termo) return true;
-                return (
-                  (m.item?.nome ?? '').toLowerCase().includes(termo) ||
-                  (m.destino ?? '').toLowerCase().includes(termo) ||
-                  (m.justificativa ?? '').toLowerCase().includes(termo) ||
-                  (m.user?.name ?? '').toLowerCase().includes(termo) ||
-                  (m.clinica?.nome ?? '').toLowerCase().includes(termo)
-                );
-              })
-              .map((m) => {
+            {visiveis?.map((m) => {
               const info = TIPO_LABEL[m.tipo] ?? {
                 texto: m.tipo,
                 cor: 'border-[#2d3748] bg-[#141922] text-[#949ba6]',
@@ -560,6 +562,8 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
                         <form
                           onSubmit={(e) => {
                             e.preventDefault();
+                            // O Enter passa pelo botão desabilitado: sem isto, dois Enter rápidos mandam dois estornos.
+                            if (qc.isMutating({ mutationKey: ['estornar'] }) > 0) return;
                             estornar.mutate({
                               movimentacao_id: m.id,
                               justificativa: justificativaEstorno,
@@ -616,7 +620,7 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
             })}
           </tbody>
         </table>
-        {buscaDestino.trim() !== '' && (resposta?.meta.last_page ?? 1) > 1 && (
+        {termoBusca !== '' && (resposta?.meta.last_page ?? 1) > 1 && (
           <p className="px-4 py-2 text-xs text-[#e5a93c]">
             O filtro de texto procura apenas na página atual.
           </p>
@@ -638,7 +642,7 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
                   Adicione itens do catálogo ou itens novos, ajuste as quantidades ou remova itens antes de gerar a planilha (.xlsx).
                 </p>
               </div>
-              <button
+              <button data-fechar-janela
                 type="button"
                 onClick={() => setModalLista(false)}
                 className="px-2.5 py-1 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"
@@ -721,7 +725,9 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
                       min={1}
                       required
                       value={qtdAdicao}
-                      onChange={(e) => setQtdAdicao(Math.max(1, Number(e.target.value) || 1))}
+                      onChange={(e) =>
+                        setQtdAdicao(e.target.value === '' ? '' : Math.max(1, Math.floor(Number(e.target.value)) || 1))
+                      }
                       className="w-full border border-[#2d3748] bg-[#0e1218] px-3 py-2 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
                     />
                   </div>
@@ -801,7 +807,9 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
                       min={1}
                       required
                       value={qtdAdicao}
-                      onChange={(e) => setQtdAdicao(Math.max(1, Number(e.target.value) || 1))}
+                      onChange={(e) =>
+                        setQtdAdicao(e.target.value === '' ? '' : Math.max(1, Math.floor(Number(e.target.value)) || 1))
+                      }
                       className="w-full border border-[#2d3748] bg-[#0e1218] px-2.5 py-2 text-xs text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
                     />
                   </div>
@@ -867,8 +875,20 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
                             type="number"
                             min={1}
                             aria-label={`Quantidade para compra de ${item.nome}`}
-                            value={item.sugestao_compra}
-                            onChange={(e) => handleAlterarQtdLista(item.uid, Number(e.target.value))}
+                            value={qtdDigitada[item.uid] ?? item.sugestao_compra}
+                            onChange={(e) => {
+                              const texto = e.target.value;
+                              setQtdDigitada((atual) => ({ ...atual, [item.uid]: texto }));
+                              if (Number(texto) >= 1) handleAlterarQtdLista(item.uid, Number(texto));
+                            }}
+                            // Ao sair do campo vale a última quantidade válida (vazio ou zero volta ao que estava).
+                            onBlur={() =>
+                              setQtdDigitada((atual) => {
+                                const resto = { ...atual };
+                                delete resto[item.uid];
+                                return resto;
+                              })
+                            }
                             className="w-20 border border-[#2d3748] bg-[#090b0f] px-2 py-1 text-right font-bold text-[#d4a359] focus:outline-none focus:border-[#d4a359]"
                           />
                         </td>
