@@ -47,17 +47,20 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
 
   const salvar = useMutation({
     mutationKey: ['salvar-contagem'],
-    mutationFn: async () =>
-      api.post(`/auditorias/${auditoriaId}/contagem`, {
-        contagens: pendentes.map((i) => ({ item_id: i.item_id, quantidade_contada: Number(rascunho[i.item_id]) })),
-      }),
-    onSuccess: async () => {
-      const n = pendentes.length;
+    mutationFn: async () => {
+      const enviados = Object.fromEntries(pendentes.map((i) => [i.item_id, rascunho[i.item_id]]));
+      await api.post(`/auditorias/${auditoriaId}/contagem`, {
+        contagens: Object.entries(enviados).map(([id, valor]) => ({ item_id: Number(id), quantidade_contada: Number(valor) })),
+      });
+      return enviados;
+    },
+    onSuccess: async (enviados) => {
       // Espera a contagem nova chegar antes de limpar o que foi digitado: os campos não piscam com o valor antigo.
       await qc.invalidateQueries({ queryKey: ['auditoria', auditoriaId] });
       qc.invalidateQueries({ queryKey: ['auditorias'] });
-      setRascunho({});
-      setAviso(`Contagem salva: ${plural(n, 'item', 'itens')}.`);
+      // Só sai do rascunho o que foi enviado: o que foi digitado durante o envio continua por salvar.
+      setRascunho((r) => Object.fromEntries(Object.entries(r).filter(([id, valor]) => enviados[Number(id)] !== valor)));
+      setAviso(`Contagem salva: ${plural(Object.keys(enviados).length, 'item', 'itens')}.`);
     },
     onError: (err) => setErro(mensagemDeErro(err, 'Não foi possível salvar a contagem.')),
   });
@@ -310,11 +313,12 @@ export function InventarioDetalhe({ auditoriaId, onVoltar }: { auditoriaId: numb
               </p>
               <button
                 type="button"
+                disabled={carregandoConferencia}
                 onClick={() => {
                   setErroFinalizar('');
                   setConfirmando(true);
                 }}
-                className="px-4 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors"
+                className="px-4 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-default"
               >
                 Finalizar inventário
               </button>
