@@ -27,29 +27,33 @@ const apiProxy = {
 
 const caPath = 'C:/sistema-estoque-ti/certs/rootCA.crt';
 
+/** Download do certificado e redirecionamento de http para https, tanto no `vite` quanto no `vite preview`. */
+const instalarCertificadoERedirect = (server: any) => {
+  server.middlewares.use((req: any, res: any, next: any) => {
+    if (req.url === '/certificado.crt' && fs.existsSync(caPath)) {
+      res.setHeader('Content-Type', 'application/x-x509-ca-cert');
+      res.setHeader('Content-Disposition', 'attachment; filename="certificado-estoque-ti.crt"');
+      res.end(fs.readFileSync(caPath));
+      return;
+    }
+    next();
+  });
+  server.httpServer?.on('tlsClientError', (_err: any, tlsSocket: any) => {
+    const rawSocket = tlsSocket?._parent || tlsSocket;
+    if (rawSocket && rawSocket.writable) {
+      rawSocket.end(
+        'HTTP/1.1 302 Found\r\n' +
+          'Location: https://192.168.100.11:5173/\r\n' +
+          'Connection: close\r\n\r\n',
+      );
+    }
+  });
+};
+
 const httpToHttpsRedirectPlugin = {
   name: 'http-to-https-redirect',
-  configureServer(server: any) {
-    server.middlewares.use((req: any, res: any, next: any) => {
-      if (req.url === '/certificado.crt' && fs.existsSync(caPath)) {
-        res.setHeader('Content-Type', 'application/x-x509-ca-cert');
-        res.setHeader('Content-Disposition', 'attachment; filename="certificado-estoque-ti.crt"');
-        res.end(fs.readFileSync(caPath));
-        return;
-      }
-      next();
-    });
-    server.httpServer?.on('tlsClientError', (_err: any, tlsSocket: any) => {
-      const rawSocket = tlsSocket?._parent || tlsSocket;
-      if (rawSocket && rawSocket.writable) {
-        rawSocket.end(
-          'HTTP/1.1 302 Found\r\n' +
-            'Location: https://192.168.100.11:5173/\r\n' +
-            'Connection: close\r\n\r\n',
-        );
-      }
-    });
-  },
+  configureServer: instalarCertificadoERedirect,
+  configurePreviewServer: instalarCertificadoERedirect,
 };
 
 export default defineConfig({

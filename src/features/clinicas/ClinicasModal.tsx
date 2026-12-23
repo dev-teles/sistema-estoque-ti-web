@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, mensagemDeErro } from '../../services/api';
 import { useClinicas } from '../../hooks/useClinicas';
 import type { Clinica } from '../../types/estoque';
+import { ListaCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 const inputClass =
   'w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-xs text-[#f1ede4] placeholder:text-[#5e6673] focus:outline-none focus:border-[#d4a359]';
@@ -52,7 +54,7 @@ export function ClinicasModal({ onClose }: { onClose: () => void }) {
   const livre = () => qc.isMutating({ mutationKey: ['salvar-clinica'] }) === 0;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-[#0e1218] max-w-lg w-full max-h-[85vh] flex flex-col p-6 border border-[#2d3748] space-y-4">
         <h3 className="text-xl font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">Clínicas</h3>
 
@@ -95,12 +97,12 @@ export function ClinicasModal({ onClose }: { onClose: () => void }) {
         </form>
 
         {erro && (
-          <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">{erro}</div>
+          <Aviso tipo="erro">{erro}</Aviso>
         )}
 
         <div className="divide-y divide-[#1f2633] overflow-y-auto">
           {isLoading ? (
-            <p className="py-6 text-center text-xs text-[#5e6673]">Carregando...</p>
+            <ListaCarregando />
           ) : (
             clinicas?.map((c) =>
               editando?.id === c.id ? (

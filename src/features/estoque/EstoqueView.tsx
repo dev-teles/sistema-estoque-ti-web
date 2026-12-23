@@ -8,6 +8,8 @@ import { ClinicasModal } from '../clinicas/ClinicasModal';
 import { SeletorClinica } from '../clinicas/SeletorClinica';
 import { useAceitaSetor } from '../../hooks/useClinicas';
 import type { Categoria, ItemCatalogo, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
+import { LinhasCarregando, ListaCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 export function EstoqueView() {
   const qc = useQueryClient();
@@ -357,11 +359,7 @@ export function EstoqueView() {
           </thead>
           <tbody className="divide-y divide-[#1f2633]">
             {isLoading ? (
-              <tr>
-                <td colSpan={6} className="p-8 text-center text-xs text-[#5e6673]">
-                  Carregando...
-                </td>
-              </tr>
+              <LinhasCarregando colunas={6} />
             ) : isError || !estoque?.data.length ? (
               <tr>
                 <td colSpan={6} className={`p-8 text-center text-xs ${isError ? 'text-[#f87171]' : 'text-[#5e6673]'}`}>
@@ -432,7 +430,7 @@ export function EstoqueView() {
 
       {/* Modal Entrada / Saída */}
       {itemAcao && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0e1218] max-w-md w-full max-h-[calc(100vh-2rem)] overflow-y-auto p-6 border border-[#2d3748] space-y-4">
             <div className="border-b border-[#1f2633] pb-3">
               <span className="text-xs font-semibold text-[#d4a359]">
@@ -580,9 +578,7 @@ export function EstoqueView() {
             </div>
 
             {msgErro && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {msgErro}
-              </div>
+              <Aviso tipo="erro">{msgErro}</Aviso>
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
@@ -613,7 +609,7 @@ export function EstoqueView() {
 
       {/* Modal Novo Item */}
       {modalNovoItem && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -712,13 +708,11 @@ export function EstoqueView() {
             </div>
 
             {erroNovoItem && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {erroNovoItem}
-              </div>
+              <Aviso tipo="erro">{erroNovoItem}</Aviso>
             )}
 
             {itemEditando && confirmandoInativar && (
-              <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
+              <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c] aviso-entra">
                 {itemEditando.saldo_fisico > 0
                   ? `Este item ainda tem ${itemEditando.saldo_fisico} em estoque e deixará de aparecer nas listas. `
                   : 'O item deixará de aparecer nas listas. '}
@@ -768,19 +762,17 @@ export function EstoqueView() {
 
       {/* Modal Itens Inativos */}
       {modalInativos && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0e1218] max-w-md w-full max-h-[80vh] flex flex-col p-6 border border-[#2d3748] space-y-4">
             <h3 className="text-xl font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">Itens inativos</h3>
 
             {erroInativos && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {erroInativos}
-              </div>
+              <Aviso tipo="erro">{erroInativos}</Aviso>
             )}
 
             <div className="divide-y divide-[#1f2633] overflow-y-auto">
               {carregandoInativos ? (
-                <p className="py-6 text-center text-xs text-[#5e6673]">Carregando...</p>
+                <ListaCarregando />
               ) : !inativos?.length ? (
                 <p className="py-6 text-center text-xs text-[#5e6673]">Nenhum item inativo.</p>
               ) : (

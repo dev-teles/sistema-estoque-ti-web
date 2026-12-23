@@ -3,12 +3,15 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, mensagemDeErro } from '../../services/api';
 import { formatarData } from '../../utils/format';
 import type { PaginatedResponse, Role, Usuario } from '../../types/estoque';
+import { LinhasCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmacao, setConfirmacao] = useState('');
   const [role, setRole] = useState<Role>('gestor');
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
@@ -20,6 +23,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   const [editEmail, setEditEmail] = useState('');
   const [editRole, setEditRole] = useState<Role>('gestor');
   const [editPassword, setEditPassword] = useState('');
+  const [editConfirmacao, setEditConfirmacao] = useState('');
   const [erroEdicao, setErroEdicao] = useState('');
 
   // Modal de Confirmação Ativo / Inativo
@@ -91,6 +95,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
       qc.invalidateQueries({ queryKey: ['usuarios'] });
       setUsuarioEditando(null);
       setEditPassword('');
+      setEditConfirmacao('');
       setErroEdicao('');
       setMsgReset({ id, texto: 'Dados salvos.', ok: true });
     },
@@ -103,11 +108,14 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
     mutationFn: async () => {
       await api.post('/usuarios', { name, email, password, role });
     },
+    // Limpa antes de enviar: o aviso de sucesso some sozinho e só volta se a mensagem sair da tela antes.
+    onMutate: () => setSucesso(''),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['usuarios'] });
       setName('');
       setEmail('');
       setPassword('');
+      setConfirmacao('');
       setRole('gestor');
       setErro('');
       setSucesso('Conta criada com sucesso.');
@@ -124,6 +132,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
     setEditEmail(u.email);
     setEditRole(u.role);
     setEditPassword('');
+    setEditConfirmacao('');
     setErroEdicao('');
     setMsgReset(null);
   };
@@ -136,6 +145,11 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (password !== confirmacao) {
+              setSucesso('');
+              setErro('A confirmação não é igual à senha.');
+              return;
+            }
             criarUsuario.mutate();
           }}
           className="lg:col-span-4 bg-[#0e1218] p-6 border border-[#1f2633] space-y-4 h-fit"
@@ -174,9 +188,23 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               type="password"
               required
               minLength={8}
+              autoComplete="new-password"
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs text-[#949ba6] mb-1">Confirmar senha</label>
+            <input
+              type="password"
+              required
+              autoComplete="new-password"
+              placeholder="••••••••"
+              value={confirmacao}
+              onChange={(e) => setConfirmacao(e.target.value)}
               className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
             />
           </div>
@@ -194,15 +222,11 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
           </div>
 
           {erro && (
-            <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-              {erro}
-            </div>
+            <Aviso tipo="erro">{erro}</Aviso>
           )}
 
           {sucesso && (
-            <div className="border-l-2 border-[#34d399] bg-[#34d399]/10 px-3 py-2 text-xs text-[#34d399]">
-              {sucesso}
-            </div>
+            <Aviso tipo="sucesso">{sucesso}</Aviso>
           )}
 
           <button
@@ -235,11 +259,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
                 </tr>
               )}
               {!usuarios && !falhouUsuarios && (
-                <tr>
-                  <td colSpan={6} className="p-8 text-center text-xs text-[#5e6673]">
-                    Carregando...
-                  </td>
-                </tr>
+                <LinhasCarregando colunas={6} />
               )}
               {usuarios?.length === 0 && (
                 <tr>
@@ -341,11 +361,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               </tr>
             )}
             {!logsAcesso && !falhouLogs && (
-              <tr>
-                <td colSpan={5} className="p-8 text-center text-xs text-[#5e6673]">
-                  Carregando...
-                </td>
-              </tr>
+              <LinhasCarregando colunas={5} />
             )}
             {logsAcesso?.length === 0 && (
               <tr>
@@ -389,10 +405,15 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
 
       {/* Modal: Editar Usuário da Equipe */}
       {usuarioEditando && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              // Os dois em branco mantêm a senha atual
+              if (editPassword !== editConfirmacao) {
+                setErroEdicao('A confirmação não é igual à nova senha.');
+                return;
+              }
               salvarEdicaoUsuario.mutate();
             }}
             className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4"
@@ -457,6 +478,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               <input
                 type="password"
                 minLength={8}
+                autoComplete="new-password"
                 placeholder="Mínimo de 8 caracteres"
                 value={editPassword}
                 onChange={(e) => setEditPassword(e.target.value)}
@@ -464,10 +486,21 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               />
             </div>
 
+            <div>
+              <label className="block text-xs text-[#949ba6] mb-1">Confirmar nova senha</label>
+              <input
+                type="password"
+                required={editPassword !== ''}
+                autoComplete="new-password"
+                placeholder="Repita a nova senha"
+                value={editConfirmacao}
+                onChange={(e) => setEditConfirmacao(e.target.value)}
+                className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+              />
+            </div>
+
             {erroEdicao && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {erroEdicao}
-              </div>
+              <Aviso tipo="erro">{erroEdicao}</Aviso>
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
@@ -492,7 +525,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
 
       {/* Modal: Confirmação para Ativar / Desativar Usuário */}
       {usuarioConfirmandoStatus && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4">
             <h3 className="text-lg font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">
               {usuarioConfirmandoStatus.ativo

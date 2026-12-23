@@ -45,3 +45,75 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #333e52;
 }
+
+/* Suavidade: só entradas, curtas (até 0,2 s). Quem pediu "reduzir movimento" no sistema não vê nada.
+   Sem animation-fill-mode: um transform que ficasse aplicado prenderia as janelas fixas ao elemento. */
+@keyframes tela-entra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes fundo-entra {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes janela-entra {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* Esqueleto de carregamento: a barra existe sempre; só o pulso depende do movimento. */
+.esqueleto {
+  background-color: #1f2633;
+}
+@keyframes pulsa {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes aviso-entra {
+  from {
+    opacity: 0;
+  }
+}
+/* Só opacidade e com forwards: o aviso fica invisível até sair da tela, sem transform preso. */
+@keyframes aviso-sai {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  .esqueleto,
+  .pulsando {
+    animation: pulsa 1.4s ease-in-out infinite;
+  }
+  .aviso-entra {
+    animation: aviso-entra 200ms ease-out;
+  }
+  .aviso-sai {
+    animation: aviso-sai 200ms ease-in forwards;
+  }
+  /* Resposta ao clique: o botão afunda enquanto está pressionado */
+  button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+  /* Tela nova a cada troca de aba */
+  .tela-entra {
+    animation: tela-entra 200ms ease-out;
+  }
+  /* Fundo escurecido das janelas e a caixa, que é a filha direta dele */
+  .janela-fundo {
+    animation: fundo-entra 150ms ease-out;
+  }
+  .janela-fundo > * {
+    animation: janela-entra 180ms ease-out;
+  }
+}

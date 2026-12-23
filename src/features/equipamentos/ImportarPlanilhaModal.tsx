@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, mensagemDeErro } from '../../services/api';
 import type { PreviaImportacao, TipoEquipamento } from '../../types/estoque';
+import { Aviso } from '../../components/ui/Aviso';
 
 const TAMANHO_MAXIMO = 2 * 1024 * 1024;
 
@@ -64,7 +65,7 @@ export function ImportarPlanilhaModal({ onFechar, onImportado }: Props) {
   const semSetor = dados?.novos.filter((l) => l.setor === 'Sem setor').length ?? 0;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
       <div
         role="dialog"
         aria-modal="true"
@@ -90,9 +91,7 @@ export function ImportarPlanilhaModal({ onFechar, onImportado }: Props) {
         </div>
 
         {erro && (
-          <div role="alert" className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-            {erro}
-          </div>
+          <Aviso tipo="erro">{erro}</Aviso>
         )}
 
         {previa.isPending && <p className="py-6 text-center text-xs text-[#5e6673]">Lendo a planilha...</p>}
@@ -107,7 +106,7 @@ export function ImportarPlanilhaModal({ onFechar, onImportado }: Props) {
             </p>
 
             {dados.avisos.map((aviso) => (
-              <div key={aviso} className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
+              <div key={aviso} className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c] aviso-entra">
                 {aviso}
               </div>
             ))}

@@ -4,6 +4,8 @@ import { api, mensagemDeErro } from '../../services/api';
 import { formatarData, TIPO_LABEL } from '../../utils/format';
 import type { Movimentacao, Reserva } from '../../types/estoque';
 import type { Aba } from '../../types/navigation';
+import { PainelCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 interface Dashboard {
   kpis: {
@@ -46,7 +48,7 @@ export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
   }
 
   if (!data) {
-    return <p className="text-sm text-[#949ba6]">Carregando...</p>;
+    return <PainelCarregando />;
   }
 
   const { kpis, reservas_pendentes, ultimas_movimentacoes } = data;
@@ -110,9 +112,7 @@ export function InicioView({ onNavigate }: { onNavigate: (aba: Aba) => void }) {
           </div>
 
           {erro && (
-            <div role="alert" className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-              {erro}
-            </div>
+            <Aviso tipo="erro">{erro}</Aviso>
           )}
 
           <div className="divide-y divide-[#1f2633] flex-1">

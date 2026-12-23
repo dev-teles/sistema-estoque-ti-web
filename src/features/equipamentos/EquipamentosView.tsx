@@ -12,6 +12,8 @@ import type {
   StatusEquipamento,
   TipoEquipamento,
 } from '../../types/estoque';
+import { LinhasCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 const TIPO_CONFIG: Record<TipoEquipamento, { label: string; cor: string }> = {
   notebook: {
@@ -335,9 +337,7 @@ export function EquipamentosView() {
       </div>
 
       {aviso && (
-        <div role="status" className="border-l-2 border-[#34d399] bg-[#34d399]/10 px-3 py-2 text-xs text-[#34d399]">
-          {aviso}
-        </div>
+        <Aviso tipo="sucesso">{aviso}</Aviso>
       )}
 
       {/* KPIs */}
@@ -480,11 +480,7 @@ export function EquipamentosView() {
           </thead>
           <tbody className="divide-y divide-[#1f2633]">
             {isLoading ? (
-              <tr>
-                <td colSpan={8} className="p-8 text-center text-xs text-[#5e6673]">
-                  Carregando...
-                </td>
-              </tr>
+              <LinhasCarregando colunas={8} />
             ) : isError ? (
               <tr>
                 <td colSpan={8} className="p-10 text-center text-xs text-[#f87171]">
@@ -580,7 +576,7 @@ export function EquipamentosView() {
 
       {/* Modal Cadastro / Edição */}
       {modalAberto && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -760,16 +756,14 @@ export function EquipamentosView() {
             </div>
 
             {semResponsavel({ pessoa: pessoa.trim(), status, tipo, setor: formNaSede ? setor.trim() : null }) && (
-              <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
+              <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c] aviso-entra">
                 Sem {formNaSede ? 'pessoa' : 'supervisora'} informada: pode salvar, mas o equipamento aparecerá
                 como "Sem responsável".
               </div>
             )}
 
             {erroForm && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {erroForm}
-              </div>
+              <Aviso tipo="erro">{erroForm}</Aviso>
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
@@ -804,7 +798,7 @@ export function EquipamentosView() {
 
       {/* Modal Confirmação de Exclusão */}
       {excluindo && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4">
             <h3 className="text-lg font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">
               Confirmar Exclusão
@@ -815,9 +809,7 @@ export function EquipamentosView() {
               <strong className="text-[#d4a359] font-mono">{excluindo.patrimonio}</strong>)?
             </p>
             {removerEquipamento.isError && (
-              <div role="alert" className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {mensagemDeErro(removerEquipamento.error, 'Não foi possível excluir o equipamento.')}
-              </div>
+              <Aviso tipo="erro">{mensagemDeErro(removerEquipamento.error, 'Não foi possível excluir o equipamento.')}</Aviso>
             )}
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
               <button

@@ -10,6 +10,8 @@ import {
 } from '../../utils/relatoriosExcel';
 import type { Categoria, Movimentacao, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
 import { useClinicas } from '../../hooks/useClinicas';
+import { LinhasCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 /** Clínica da linha do histórico: só saídas e estornos têm destino; baixas antigas não registravam clínica. */
 function nomeClinica(m: Movimentacao): string {
@@ -466,9 +468,7 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
       </div>
 
       {erro && (
-        <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-          {erro}
-        </div>
+        <Aviso tipo="erro">{erro}</Aviso>
       )}
 
       <div className="bg-[#0e1218] border border-[#1f2633] overflow-x-auto">
@@ -495,11 +495,7 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
               </tr>
             )}
             {!data && !falhouHistorico && (
-              <tr>
-                <td colSpan={9} className="p-8 text-center text-xs text-[#5e6673]">
-                  Carregando...
-                </td>
-              </tr>
+              <LinhasCarregando colunas={9} />
             )}
             {data?.length === 0 && (
               <tr>
@@ -630,7 +626,7 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
 
       {/* Modal Admin: Gerenciar Lista de Compras (adicionar, editar quantidades e remover itens) */}
       {modalLista && ehAdmin && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/85 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0e1218] border border-[#2d3748] w-full max-w-4xl max-h-[90vh] flex flex-col">
             {/* Cabeçalho do Modal */}
             <div className="px-6 py-4 border-b border-[#1f2633] flex items-center justify-between gap-4">

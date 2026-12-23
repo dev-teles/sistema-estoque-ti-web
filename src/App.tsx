@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from './hooks/useAuth';
 import { Header } from './components/layout/Header';
 import { LoginScreen } from './features/auth/LoginScreen';
@@ -17,7 +17,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#090b0f] text-[#f1ede4] flex items-center justify-center">
-        <p className="text-xs uppercase tracking-widest text-[#949ba6]">Carregando...</p>
+        <p className="text-xs uppercase tracking-widest text-[#949ba6] pulsando">Carregando...</p>
       </div>
     );
   }
@@ -33,6 +33,11 @@ export default function App() {
 function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
   const [aba, setAba] = useState<Aba>('inicio');
 
+  // Cada aba começa do topo. Sem `behavior`, segue o CSS: desliza, ou pula na hora com "reduzir movimento".
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [aba]);
+
   const ehAdmin = user.role === 'admin';
 
   return (
@@ -44,7 +49,7 @@ function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
         onLogout={onLogout}
       />
 
-      <main className="max-w-[1360px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-8 flex-1">
+      <main key={aba} className="max-w-[1360px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-8 flex-1 tela-entra">
         {aba === 'inicio' && <InicioView onNavigate={setAba} />}
         {aba === 'estoque' && <EstoqueView />}
         {aba === 'equipamentos' && <EquipamentosView />}

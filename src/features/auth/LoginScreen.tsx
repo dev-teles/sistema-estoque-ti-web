@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { mensagemDeErro } from '../../services/api';
+import { Aviso } from '../../components/ui/Aviso';
 
 interface LoginScreenProps {
   onLogin: (email: string, password: string, website?: string) => Promise<void>;
@@ -78,9 +79,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
           </div>
 
           {erro && (
-            <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-              {erro}
-            </div>
+            <Aviso tipo="erro">{erro}</Aviso>
           )}
 
           <button

@@ -8,6 +8,8 @@ import { SeletorClinica } from '../clinicas/SeletorClinica';
 import { BuscaItem } from './BuscaItem';
 import { useAceitaSetor, useClinicas } from '../../hooks/useClinicas';
 import type { ItemCatalogo, PaginatedResponse, Reserva } from '../../types/estoque';
+import { ListaCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 /** Como o material chega a quem pediu. Na Sede é sempre retirada na sala do TI. */
 const RETIRADA_TI = 'Retirada na sala do TI';
@@ -334,9 +336,7 @@ export function ReservasView() {
           </div>
 
           {erro && (
-            <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-              {erro}
-            </div>
+            <Aviso tipo="erro">{erro}</Aviso>
           )}
 
           <button
@@ -377,7 +377,7 @@ export function ReservasView() {
                 Não foi possível carregar as reservas. Verifique a conexão e tente novamente.
               </p>
             ) : !reservas ? (
-              <p className="p-10 text-center text-xs text-[#5e6673]">Carregando...</p>
+              <ListaCarregando />
             ) : reservas.length === 0 ? (
               <p className="p-10 text-center text-xs text-[#5e6673]">Nenhuma reserva pendente.</p>
             ) : (
@@ -444,7 +444,7 @@ export function ReservasView() {
 
       {/* Entrega de reserva sem clínica */}
       {entregando && (
-        <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -474,9 +474,7 @@ export function ReservasView() {
             />
 
             {erroEntrega && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {erroEntrega}
-              </div>
+              <Aviso tipo="erro">{erroEntrega}</Aviso>
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
