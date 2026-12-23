@@ -21,6 +21,7 @@ export function Header({
   const [modalSenha, setModalSenha] = useState(false);
   const [senhaAtual, setSenhaAtual] = useState('');
   const [novaSenha, setNovaSenha] = useState('');
+  const [confirmarSenha, setConfirmarSenha] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
@@ -29,6 +30,10 @@ export function Header({
     e.preventDefault();
     setErro('');
     setSucesso('');
+    if (novaSenha !== confirmarSenha) {
+      setErro('A confirmação não é igual à nova senha.');
+      return;
+    }
     setSalvando(true);
     try {
       await api.post('/auth/change-password', {
@@ -37,6 +42,7 @@ export function Header({
       });
       setSenhaAtual('');
       setNovaSenha('');
+      setConfirmarSenha('');
       setSucesso('Senha alterada com sucesso.');
     } catch (err: any) {
       setErro(mensagemDeErro(err, 'Erro ao alterar senha.'));
@@ -112,6 +118,7 @@ export function Header({
                 setSucesso('');
                 setSenhaAtual('');
                 setNovaSenha('');
+                setConfirmarSenha('');
                 setModalSenha(true);
               }}
               className="px-3 py-2 border border-[#2d3748] bg-[#0e1218] hover:border-[#d4a359] hover:text-[#d4a359] text-xs font-medium text-[#949ba6] transition-colors cursor-pointer"
@@ -146,6 +153,7 @@ export function Header({
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={senhaAtual}
                 onChange={(e) => setSenhaAtual(e.target.value)}
                 className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
@@ -158,8 +166,21 @@ export function Header({
                 type="password"
                 required
                 minLength={8}
+                autoComplete="new-password"
                 value={novaSenha}
                 onChange={(e) => setNovaSenha(e.target.value)}
+                className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#949ba6] mb-1">Confirmar nova senha</label>
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                value={confirmarSenha}
+                onChange={(e) => setConfirmarSenha(e.target.value)}
                 className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
               />
             </div>
