@@ -9,6 +9,7 @@ import { ReservasView } from './features/reservas/ReservasView';
 import { HistoricoView } from './features/relatorios/HistoricoView';
 import { InventarioView } from './features/inventario/InventarioView';
 import { EquipeView } from './features/relatorios/EquipeView';
+import { LimiteDeErro } from './components/ui/LimiteDeErro';
 import type { Usuario } from './types/estoque';
 import type { Aba } from './types/navigation';
 
@@ -51,13 +52,16 @@ function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
       />
 
       <main key={aba} className="max-w-[1360px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-8 flex-1 tela-entra">
-        {aba === 'inicio' && <InicioView onNavigate={setAba} />}
-        {aba === 'estoque' && <EstoqueView />}
-        {aba === 'equipamentos' && <EquipamentosView />}
-        {aba === 'reservas' && <ReservasView />}
-        {aba === 'historico' && <HistoricoView ehAdmin={ehAdmin} />}
-        {aba === 'inventario' && <InventarioView />}
-        {aba === 'equipe' && ehAdmin && <EquipeView currentUserId={user.id} />}
+        {/* A `key` do <main> remonta o limite a cada aba: trocar de aba já limpa o erro. */}
+        <LimiteDeErro>
+          {aba === 'inicio' && <InicioView onNavigate={setAba} />}
+          {aba === 'estoque' && <EstoqueView />}
+          {aba === 'equipamentos' && <EquipamentosView />}
+          {aba === 'reservas' && <ReservasView />}
+          {aba === 'historico' && <HistoricoView ehAdmin={ehAdmin} />}
+          {aba === 'inventario' && <InventarioView />}
+          {aba === 'equipe' && ehAdmin && <EquipeView currentUserId={user.id} />}
+        </LimiteDeErro>
       </main>
     </div>
   );
