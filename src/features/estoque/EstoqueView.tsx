@@ -9,7 +9,7 @@ import { SeletorClinica } from '../clinicas/SeletorClinica';
 import { useAceitaSetor } from '../../hooks/useClinicas';
 import type { Categoria, ItemCatalogo, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
 
-export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
+export function EstoqueView() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [categoriaId, setCategoriaId] = useState('');
@@ -261,34 +261,32 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-bold text-[#f1ede4]">Estoque e Itens</h1>
 
-        {podeGerir && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setModalClinicas(true)}
-              className="px-4 py-2 border border-[#2d3748] hover:border-[#d4a359] text-[#949ba6] hover:text-[#d4a359] text-xs cursor-pointer transition-colors"
-            >
-              Clínicas
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setErroInativos('');
-                setModalInativos(true);
-              }}
-              className="px-4 py-2 border border-[#2d3748] hover:border-[#d4a359] text-[#949ba6] hover:text-[#d4a359] text-xs cursor-pointer transition-colors"
-            >
-              Itens inativos
-            </button>
-            <button
-              type="button"
-              onClick={() => abrirModalItem(null)}
-              className="px-4 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors"
-            >
-              + Novo Item
-            </button>
-          </div>
-        )}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setModalClinicas(true)}
+            className="px-4 py-2 border border-[#2d3748] hover:border-[#d4a359] text-[#949ba6] hover:text-[#d4a359] text-xs cursor-pointer transition-colors"
+          >
+            Clínicas
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setErroInativos('');
+              setModalInativos(true);
+            }}
+            className="px-4 py-2 border border-[#2d3748] hover:border-[#d4a359] text-[#949ba6] hover:text-[#d4a359] text-xs cursor-pointer transition-colors"
+          >
+            Itens inativos
+          </button>
+          <button
+            type="button"
+            onClick={() => abrirModalItem(null)}
+            className="px-4 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors"
+          >
+            + Novo Item
+          </button>
+        </div>
       </div>
 
       {/* Filtros */}
@@ -416,15 +414,13 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
                     >
                       − Saída
                     </button>
-                    {podeGerir && (
-                      <button
-                        type="button"
-                        onClick={() => abrirModalItem(u)}
-                        className="px-2.5 py-1.5 border border-[#2d3748] bg-[#090b0f] hover:border-[#d4a359] hover:text-[#d4a359] text-[#949ba6] text-xs transition-colors cursor-pointer"
-                      >
-                        Editar
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => abrirModalItem(u)}
+                      className="px-2.5 py-1.5 border border-[#2d3748] bg-[#090b0f] hover:border-[#d4a359] hover:text-[#d4a359] text-[#949ba6] text-xs transition-colors cursor-pointer"
+                    >
+                      Editar
+                    </button>
                   </td>
                 </tr>
               ))
@@ -613,7 +609,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
         </div>
       )}
 
-      {modalClinicas && podeGerir && <ClinicasModal onClose={() => setModalClinicas(false)} />}
+      {modalClinicas && <ClinicasModal onClose={() => setModalClinicas(false)} />}
 
       {/* Modal Novo Item */}
       {modalNovoItem && (
@@ -771,7 +767,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
       )}
 
       {/* Modal Itens Inativos */}
-      {modalInativos && podeGerir && (
+      {modalInativos && (
         <div className="fixed inset-0 z-50 bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0e1218] max-w-md w-full max-h-[80vh] flex flex-col p-6 border border-[#2d3748] space-y-4">
             <h3 className="text-xl font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">Itens inativos</h3>

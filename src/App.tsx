@@ -33,7 +33,6 @@ export default function App() {
 function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
   const [aba, setAba] = useState<Aba>('inicio');
 
-  const podeGerir = user.role === 'admin' || user.role === 'gestor';
   const ehAdmin = user.role === 'admin';
 
   return (
@@ -47,10 +46,10 @@ function Painel({ user, onLogout }: { user: Usuario; onLogout: () => void }) {
 
       <main className="max-w-[1360px] w-full mx-auto px-5 sm:px-8 lg:px-12 py-8 flex-1">
         {aba === 'inicio' && <InicioView onNavigate={setAba} />}
-        {aba === 'estoque' && <EstoqueView podeGerir={podeGerir} />}
-        {aba === 'equipamentos' && <EquipamentosView podeGerir={podeGerir} />}
+        {aba === 'estoque' && <EstoqueView />}
+        {aba === 'equipamentos' && <EquipamentosView />}
         {aba === 'reservas' && <ReservasView />}
-        {aba === 'historico' && <HistoricoView podeGerir={podeGerir} ehAdmin={ehAdmin} />}
+        {aba === 'historico' && <HistoricoView ehAdmin={ehAdmin} />}
         {aba === 'equipe' && ehAdmin && <EquipeView currentUserId={user.id} />}
       </main>
     </div>
