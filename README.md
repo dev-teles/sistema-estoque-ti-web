@@ -26,6 +26,8 @@ Abra http://localhost:5173. O Vite encaminha `/api` para `http://127.0.0.1:8000`
 | `npm run build` | Confere os tipos e gera a versão final em `dist` |
 | `npm run preview` | Abre a versão gerada em `dist` |
 
+A cada envio ao GitHub e a cada PR, o GitHub Actions roda o `npm run lint` e o `npm run build` (`.github/workflows/build.yml`).
+
 No servidor da empresa, o `start-vite.mjs` sobe a versão de `dist` com o mesmo HTTPS e o mesmo encaminhamento do `/api`. Os scripts do servidor, guardados no repositório da API, compilam a interface antes.
 
 ## Configuração
