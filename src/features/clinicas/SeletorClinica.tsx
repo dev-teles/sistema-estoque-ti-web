@@ -1,19 +1,25 @@
 import { useClinicas } from '../../hooks/useClinicas';
 import type { Clinica } from '../../types/estoque';
 
-/** Escolha da clínica (ou da Sede) de destino da baixa. Lista só as ativas. */
+/**
+ * Escolha da clínica (ou da Sede). Lista só as ativas; `atual` é a clínica onde o registro já está,
+ * que continua na lista mesmo desativada.
+ */
 export function SeletorClinica({
   id,
   value,
   onChange,
   obrigatorio,
+  atual,
 }: {
   id: string;
   value: string;
   onChange: (id: string, clinica: Clinica | undefined) => void;
   obrigatorio: boolean;
+  atual?: { id: number; nome: string } | null;
 }) {
   const { data: clinicas, isLoading, isError } = useClinicas();
+  const atualDesativada = atual && clinicas && !clinicas.some((c) => c.id === atual.id) ? atual : null;
 
   return (
     <div>
@@ -33,6 +39,7 @@ export function SeletorClinica({
             {c.nome}
           </option>
         ))}
+        {atualDesativada && <option value={atualDesativada.id}>{atualDesativada.nome} (desativada)</option>}
       </select>
       {isError && <p className="mt-1 text-[11px] text-[#f87171]">Não foi possível carregar as clínicas.</p>}
     </div>
