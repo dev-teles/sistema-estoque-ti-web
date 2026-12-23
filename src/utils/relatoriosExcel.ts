@@ -714,7 +714,6 @@ export function exportarPlanilhaFechamentoMensal(payload: {
     ajustes: number;
     saldo_final: number;
     valor_entradas: number;
-    notas_fiscais: number;
   };
   itens: any[];
   por_clinica?: LinhaConsumoClinica[];
@@ -735,7 +734,6 @@ export function exportarPlanilhaFechamentoMensal(payload: {
   const somaAjustes = itens.reduce((acc, i) => acc + Number(i.ajustes ?? 0), 0);
   const somaFinal = itens.reduce((acc, i) => acc + Number(i.saldo_final ?? 0), 0);
   const somaValorEntradas = itens.reduce((acc, i) => acc + Number(i.valor_entradas ?? 0), 0);
-  const qtdNfs = payload.totais?.notas_fiscais ?? 0;
 
   const rows: (ExcelCell | null)[][] = [];
 
@@ -753,7 +751,7 @@ export function exportarPlanilhaFechamentoMensal(payload: {
     padRow(
       [
         {
-          v: `Período: ${periodoBr}   |   Notas Fiscais Lançadas no Mês: ${qtdNfs}   |   Emitido em: ${dataHoraAtualBr()}`,
+          v: `Período: ${periodoBr}   |   Emitido em: ${dataHoraAtualBr()}`,
           s: 'subtitle',
         },
       ],
@@ -772,9 +770,9 @@ export function exportarPlanilhaFechamentoMensal(payload: {
     { v: 'AJUSTES / ESTORNOS', s: 'kpiLabel' },
     { v: 'SALDO FINAL', s: 'kpiLabel' },
     { v: '', s: 'kpiLabel' },
-    { v: 'VALOR ENTRADAS (NF)', s: 'kpiLabel' },
+    { v: 'VALOR ENTRADAS', s: 'kpiLabel' },
     { v: '', s: 'kpiLabel' },
-    { v: 'NOTAS FISCAIS', s: 'kpiLabel' },
+    { v: '', s: 'kpiLabel' },
   ]);
 
   rows.push([
@@ -788,7 +786,7 @@ export function exportarPlanilhaFechamentoMensal(payload: {
     { v: '', s: 'kpiValueInt' },
     { v: somaValorEntradas, t: 'n', s: 'kpiValueCurrency' },
     { v: '', s: 'kpiValueCurrency' },
-    { v: qtdNfs, t: 'n', s: 'kpiValueInt' },
+    { v: '', s: 'kpiValueCurrency' },
   ]);
 
   // Linha 5: Separador
@@ -809,7 +807,7 @@ export function exportarPlanilhaFechamentoMensal(payload: {
     { v: 'Valor Entradas (R$)', s: 'headerRight' },
   ]);
 
-  const merges: string[] = ['A1:K1', 'A2:K2', 'A3:B3', 'G3:H3', 'I3:J3', 'A4:B4', 'G4:H4', 'I4:J4'];
+  const merges: string[] = ['A1:K1', 'A2:K2', 'A3:B3', 'G3:H3', 'I3:K3', 'A4:B4', 'G4:H4', 'I4:K4'];
 
   if (itens.length === 0) {
     rows.push(

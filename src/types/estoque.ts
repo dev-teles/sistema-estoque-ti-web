@@ -74,7 +74,6 @@ export interface Movimentacao {
   valor_unitario?: string | null;
   item?: { id: number; nome: string; unidade_medida: string };
   user?: { id: number; name: string };
-  nota_fiscal?: { id: number; numero: string } | null;
   clinica_id?: number | null;
   clinica?: ClinicaResumo;
   reserva_id?: number | null;
