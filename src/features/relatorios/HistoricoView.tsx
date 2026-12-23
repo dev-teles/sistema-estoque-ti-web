@@ -10,6 +10,8 @@ import {
 } from '../../utils/relatoriosExcel';
 import type { Categoria, Movimentacao, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
 import { useClinicas } from '../../hooks/useClinicas';
+import { LinhasCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 /** Clínica da linha do histórico: só saídas e estornos têm destino; baixas antigas não registravam clínica. */
 function nomeClinica(m: Movimentacao): string {
@@ -476,9 +478,7 @@ export function HistoricoView({
       </div>
 
       {erro && (
-        <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-          {erro}
-        </div>
+        <Aviso tipo="erro">{erro}</Aviso>
       )}
 
       <div className="bg-[#0e1218] border border-[#1f2633] overflow-x-auto">
@@ -505,11 +505,7 @@ export function HistoricoView({
               </tr>
             )}
             {!data && !falhouHistorico && (
-              <tr>
-                <td colSpan={podeGerir ? 9 : 8} className="p-8 text-center text-xs text-[#5e6673]">
-                  Carregando...
-                </td>
-              </tr>
+              <LinhasCarregando colunas={podeGerir ? 9 : 8} />
             )}
             {data?.length === 0 && (
               <tr>

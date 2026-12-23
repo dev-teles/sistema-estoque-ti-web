@@ -10,6 +10,8 @@ import type {
   StatusEquipamento,
   TipoEquipamento,
 } from '../../types/estoque';
+import { LinhasCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 const TIPO_CONFIG: Record<TipoEquipamento, { label: string; cor: string }> = {
   notebook: {
@@ -305,9 +307,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
       </div>
 
       {aviso && (
-        <div role="status" className="border-l-2 border-[#34d399] bg-[#34d399]/10 px-3 py-2 text-xs text-[#34d399]">
-          {aviso}
-        </div>
+        <Aviso tipo="sucesso">{aviso}</Aviso>
       )}
 
       {/* KPIs */}
@@ -428,11 +428,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
           </thead>
           <tbody className="divide-y divide-[#1f2633]">
             {isLoading ? (
-              <tr>
-                <td colSpan={7} className="p-8 text-center text-xs text-[#5e6673]">
-                  Carregando...
-                </td>
-              </tr>
+              <LinhasCarregando colunas={7} />
             ) : isError ? (
               <tr>
                 <td colSpan={7} className="p-10 text-center text-xs text-[#f87171]">
@@ -680,15 +676,13 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
             </div>
 
             {semResponsavel({ pessoa: pessoa.trim(), status, tipo, setor: setor.trim() }) && (
-              <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
+              <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c] aviso-entra">
                 Sem pessoa informada: pode salvar, mas o equipamento aparecerá como "Sem responsável".
               </div>
             )}
 
             {erroForm && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {erroForm}
-              </div>
+              <Aviso tipo="erro">{erroForm}</Aviso>
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
@@ -734,9 +728,7 @@ export function EquipamentosView({ podeGerir = false }: { podeGerir?: boolean })
               <strong className="text-[#d4a359] font-mono">{excluindo.patrimonio}</strong>)?
             </p>
             {removerEquipamento.isError && (
-              <div role="alert" className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {mensagemDeErro(removerEquipamento.error, 'Não foi possível excluir o equipamento.')}
-              </div>
+              <Aviso tipo="erro">{mensagemDeErro(removerEquipamento.error, 'Não foi possível excluir o equipamento.')}</Aviso>
             )}
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
               <button

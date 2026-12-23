@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, mensagemDeErro } from '../../services/api';
 import type { Usuario } from '../../types/estoque';
 import type { Aba } from '../../types/navigation';
+import { Aviso } from '../ui/Aviso';
 
 interface HeaderProps {
   user: Usuario;
@@ -164,15 +165,11 @@ export function Header({
             </div>
 
             {erro && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {erro}
-              </div>
+              <Aviso tipo="erro">{erro}</Aviso>
             )}
 
             {sucesso && (
-              <div className="border-l-2 border-[#34d399] bg-[#34d399]/10 px-3 py-2 text-xs text-[#34d399]">
-                {sucesso}
-              </div>
+              <Aviso tipo="sucesso">{sucesso}</Aviso>
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">

@@ -66,9 +66,44 @@ body {
   }
 }
 
+/* Esqueleto de carregamento: a barra existe sempre; só o pulso depende do movimento. */
+.esqueleto {
+  background-color: #1f2633;
+}
+@keyframes pulsa {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes aviso-entra {
+  from {
+    opacity: 0;
+  }
+}
+/* Só opacidade e com forwards: o aviso fica invisível até sair da tela, sem transform preso. */
+@keyframes aviso-sai {
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+  }
+  .esqueleto,
+  .pulsando {
+    animation: pulsa 1.4s ease-in-out infinite;
+  }
+  .aviso-entra {
+    animation: aviso-entra 200ms ease-out;
+  }
+  .aviso-sai {
+    animation: aviso-sai 200ms ease-in forwards;
+  }
+  /* Resposta ao clique: o botão afunda enquanto está pressionado */
+  button:not(:disabled):active {
+    transform: scale(0.97);
   }
   /* Tela nova a cada troca de aba */
   .tela-entra {

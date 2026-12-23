@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, mensagemDeErro } from '../../services/api';
 import { formatarData } from '../../utils/format';
 import type { PaginatedResponse, Role, Usuario } from '../../types/estoque';
+import { LinhasCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   const qc = useQueryClient();
@@ -103,6 +105,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
     mutationFn: async () => {
       await api.post('/usuarios', { name, email, password, role });
     },
+    // Limpa antes de enviar: o aviso de sucesso some sozinho e só volta se a mensagem sair da tela antes.
+    onMutate: () => setSucesso(''),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['usuarios'] });
       setName('');
@@ -195,15 +199,11 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
           </div>
 
           {erro && (
-            <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-              {erro}
-            </div>
+            <Aviso tipo="erro">{erro}</Aviso>
           )}
 
           {sucesso && (
-            <div className="border-l-2 border-[#34d399] bg-[#34d399]/10 px-3 py-2 text-xs text-[#34d399]">
-              {sucesso}
-            </div>
+            <Aviso tipo="sucesso">{sucesso}</Aviso>
           )}
 
           <button
@@ -236,11 +236,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
                 </tr>
               )}
               {!usuarios && !falhouUsuarios && (
-                <tr>
-                  <td colSpan={6} className="p-8 text-center text-xs text-[#5e6673]">
-                    Carregando...
-                  </td>
-                </tr>
+                <LinhasCarregando colunas={6} />
               )}
               {usuarios?.length === 0 && (
                 <tr>
@@ -345,11 +341,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               </tr>
             )}
             {!logsAcesso && !falhouLogs && (
-              <tr>
-                <td colSpan={5} className="p-8 text-center text-xs text-[#5e6673]">
-                  Carregando...
-                </td>
-              </tr>
+              <LinhasCarregando colunas={5} />
             )}
             {logsAcesso?.length === 0 && (
               <tr>
@@ -470,9 +462,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
             </div>
 
             {erroEdicao && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {erroEdicao}
-              </div>
+              <Aviso tipo="erro">{erroEdicao}</Aviso>
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">

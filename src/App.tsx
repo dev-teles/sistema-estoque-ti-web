@@ -17,7 +17,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#090b0f] text-[#f1ede4] flex items-center justify-center">
-        <p className="text-xs uppercase tracking-widest text-[#949ba6]">Carregando...</p>
+        <p className="text-xs uppercase tracking-widest text-[#949ba6] pulsando">Carregando...</p>
       </div>
     );
   }

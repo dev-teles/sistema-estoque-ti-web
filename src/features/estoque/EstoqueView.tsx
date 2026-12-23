@@ -8,6 +8,8 @@ import { ClinicasModal } from '../clinicas/ClinicasModal';
 import { SeletorClinica } from '../clinicas/SeletorClinica';
 import { useAceitaSetor } from '../../hooks/useClinicas';
 import type { Categoria, ItemCatalogo, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
+import { LinhasCarregando, ListaCarregando } from '../../components/ui/Carregando';
+import { Aviso } from '../../components/ui/Aviso';
 
 export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
   const qc = useQueryClient();
@@ -359,11 +361,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
           </thead>
           <tbody className="divide-y divide-[#1f2633]">
             {isLoading ? (
-              <tr>
-                <td colSpan={6} className="p-8 text-center text-xs text-[#5e6673]">
-                  Carregando...
-                </td>
-              </tr>
+              <LinhasCarregando colunas={6} />
             ) : isError || !estoque?.data.length ? (
               <tr>
                 <td colSpan={6} className={`p-8 text-center text-xs ${isError ? 'text-[#f87171]' : 'text-[#5e6673]'}`}>
@@ -584,9 +582,7 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
             </div>
 
             {msgErro && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {msgErro}
-              </div>
+              <Aviso tipo="erro">{msgErro}</Aviso>
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#1f2633]">
@@ -716,13 +712,11 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
             </div>
 
             {erroNovoItem && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {erroNovoItem}
-              </div>
+              <Aviso tipo="erro">{erroNovoItem}</Aviso>
             )}
 
             {itemEditando && confirmandoInativar && (
-              <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c]">
+              <div className="border-l-2 border-[#e5a93c] bg-[#e5a93c]/10 px-3 py-2 text-xs text-[#e5a93c] aviso-entra">
                 {itemEditando.saldo_fisico > 0
                   ? `Este item ainda tem ${itemEditando.saldo_fisico} em estoque e deixará de aparecer nas listas. `
                   : 'O item deixará de aparecer nas listas. '}
@@ -777,14 +771,12 @@ export function EstoqueView({ podeGerir }: { podeGerir: boolean }) {
             <h3 className="text-xl font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">Itens inativos</h3>
 
             {erroInativos && (
-              <div className="border-l-2 border-[#f87171] bg-[#f87171]/10 px-3 py-2 text-xs text-[#f87171]">
-                {erroInativos}
-              </div>
+              <Aviso tipo="erro">{erroInativos}</Aviso>
             )}
 
             <div className="divide-y divide-[#1f2633] overflow-y-auto">
               {carregandoInativos ? (
-                <p className="py-6 text-center text-xs text-[#5e6673]">Carregando...</p>
+                <ListaCarregando />
               ) : !inativos?.length ? (
                 <p className="py-6 text-center text-xs text-[#5e6673]">Nenhum item inativo.</p>
               ) : (
