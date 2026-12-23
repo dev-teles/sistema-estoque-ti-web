@@ -42,6 +42,9 @@ export function ReservasView() {
   const [editando, setEditando] = useState<Reserva | null>(null);
   const [clinicaEntrega, setClinicaEntrega] = useState('');
   const [erroEntrega, setErroEntrega] = useState('');
+  // Cancelar libera o saldo reservado: pede confirmação (e, se quiser, o motivo).
+  const [cancelando, setCancelando] = useState<Reserva | null>(null);
+  const [motivoCancelamento, setMotivoCancelamento] = useState('');
 
   const { data: catalogo, isLoading: carregandoCatalogo } = useQuery({
     queryKey: ['catalogo-simples'],
@@ -58,6 +61,14 @@ export function ReservasView() {
       ).data,
   });
   const reservas = respostaReservas?.data;
+
+  // Entregues e canceladas mais recentes: mostra estorno da saída e permite reabrir cancelamento feito por engano.
+  const { data: finalizadas } = useQuery({
+    queryKey: ['reservas', 'finalizadas'],
+    queryFn: async () =>
+      (await api.get<PaginatedResponse<Reserva>>('/reservas', { params: { status: 'finalizadas', per_page: 8 } })).data
+        .data,
+  });
 
   const buscarNoAuvo = async () => {
     setErro('');
@@ -139,8 +150,18 @@ export function ReservasView() {
 
   const acaoReserva = useMutation({
     mutationKey: ['acao-reserva'],
-    mutationFn: async ({ id, acao, clinica_id }: { id: number; acao: 'confirmar' | 'cancelar'; clinica_id?: number }) => {
-      await api.post(`/reservas/${id}/${acao}`, clinica_id ? { clinica_id } : undefined);
+    mutationFn: async ({
+      id,
+      acao,
+      clinica_id,
+      justificativa,
+    }: {
+      id: number;
+      acao: 'confirmar' | 'cancelar' | 'reabrir';
+      clinica_id?: number;
+      justificativa?: string;
+    }) => {
+      await api.post(`/reservas/${id}/${acao}`, clinica_id ? { clinica_id } : justificativa ? { justificativa } : undefined);
     },
     onSuccess: (_dados, vars) => {
       qc.invalidateQueries({ queryKey: ['reservas'] });
@@ -150,11 +171,13 @@ export function ReservasView() {
       qc.invalidateQueries({ queryKey: ['movimentacoes'] });
       setErro('');
       setEntregando(null);
+      setCancelando(null);
       // Retirada entregue ou cancelada não pode mais ser editada.
       if (editando?.id === vars.id) limparFormulario();
     },
     onError: (err: any, vars) => {
       const msg = mensagemDeErro(err, 'Erro ao processar reserva.');
+      setCancelando(null);
       if (vars.clinica_id) setErroEntrega(msg);
       else setErro(msg);
     },
@@ -444,7 +467,8 @@ export function ReservasView() {
                       type="button"
                       disabled={acaoReserva.isPending}
                       onClick={() => {
-                        if (semAcaoEmCurso()) acaoReserva.mutate({ id: r.id, acao: 'cancelar' });
+                        setMotivoCancelamento('');
+                        setCancelando(r);
                       }}
                       className="px-3 py-1.5 border border-[#2d3748] bg-[#090b0f] hover:border-[#f87171] hover:text-[#f87171] text-xs text-[#949ba6] transition-colors cursor-pointer disabled:opacity-50"
                     >
@@ -456,8 +480,104 @@ export function ReservasView() {
             )}
           </div>
           <Paginacao meta={respostaReservas?.meta} onMudar={setPagina} />
+
+          {!!finalizadas?.length && (
+            <div className="border-t border-[#1f2633]">
+              <h3 className="px-5 pt-4 pb-2 text-xs font-semibold uppercase tracking-wider text-[#949ba6]">
+                Finalizadas recentemente
+              </h3>
+              <div className="divide-y divide-[#1f2633]">
+                {finalizadas.map((r) => (
+                  <div key={r.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="text-xs text-[#f1ede4] truncate">
+                        <span className="text-[#d4a359] mr-1">{r.quantidade}x</span>
+                        {r.item?.nome} <span className="text-[#949ba6]">• {r.solicitante}</span>
+                      </p>
+                      <p className="text-[11px] text-[#5e6673]">
+                        {r.status === 'entregue' ? 'Entregue' : 'Cancelada'}
+                        {r.finalizada_em ? ` em ${formatarData(r.finalizada_em)}` : ''}
+                        {r.finalizada_por ? ` por ${r.finalizada_por.name}` : ''}
+                        {r.clinica ? ` • ${r.clinica.nome}` : ''}
+                      </p>
+                    </div>
+                    {r.saida_estornada && (
+                      <span className="px-2 py-0.5 border border-[#e5a93c]/40 bg-[#e5a93c]/10 text-[11px] text-[#e5a93c]">
+                        Saída estornada
+                      </span>
+                    )}
+                    {r.status === 'cancelado' && (
+                      <button
+                        type="button"
+                        disabled={acaoReserva.isPending}
+                        onClick={() => {
+                          if (semAcaoEmCurso()) acaoReserva.mutate({ id: r.id, acao: 'reabrir' });
+                        }}
+                        title="Cancelada por engano? Volta a aguardar retirada e reserva o item de novo."
+                        className="px-2.5 py-1 border border-[#2d3748] bg-[#090b0f] hover:border-[#d4a359] hover:text-[#d4a359] text-xs text-[#949ba6] transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        Reabrir
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Confirmação de cancelamento */}
+      {cancelando && (
+        <div className="fixed inset-0 z-50 janela-fundo bg-[#090b0f]/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (semAcaoEmCurso()) {
+                acaoReserva.mutate({ id: cancelando.id, acao: 'cancelar', justificativa: motivoCancelamento.trim() || undefined });
+              }
+            }}
+            className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4"
+          >
+            <h3 className="text-lg font-bold text-[#f1ede4] border-b border-[#1f2633] pb-3">Cancelar retirada?</h3>
+            <p className="text-sm text-[#949ba6] leading-relaxed">
+              <span className="text-[#d4a359]">{cancelando.quantidade}x</span> {cancelando.item?.nome} para{' '}
+              <span className="text-[#f1ede4]">{cancelando.solicitante}</span>. O item volta a ficar disponível no
+              estoque. Se foi engano, dá para reabrir em “Finalizadas recentemente”.
+            </p>
+            <div>
+              <label htmlFor="motivo-cancelamento" className="block text-xs text-[#949ba6] mb-1">
+                Motivo (opcional)
+              </label>
+              <input
+                id="motivo-cancelamento"
+                maxLength={500}
+                value={motivoCancelamento}
+                onChange={(e) => setMotivoCancelamento(e.target.value)}
+                placeholder="Ex: setor desistiu do pedido"
+                className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+              />
+            </div>
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#1f2633]">
+              <button data-fechar-janela
+                type="button"
+                disabled={acaoReserva.isPending}
+                onClick={() => setCancelando(null)}
+                className="px-4 py-2 border border-[#2d3748] text-xs text-[#949ba6] hover:text-[#f1ede4] cursor-pointer"
+              >
+                Voltar
+              </button>
+              <button
+                type="submit"
+                disabled={acaoReserva.isPending}
+                className="px-5 py-2 font-semibold text-xs cursor-pointer transition-colors disabled:opacity-50 bg-[#f87171] hover:bg-[#ef4444] text-[#090b0f]"
+              >
+                {acaoReserva.isPending ? 'Cancelando...' : 'Sim, Cancelar'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Entrega de reserva sem clínica */}
       {entregando && (

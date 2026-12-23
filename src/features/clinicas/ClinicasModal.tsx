@@ -9,7 +9,7 @@ import { Aviso } from '../../components/ui/Aviso';
 const inputClass =
   'w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-xs text-[#f1ede4] placeholder:text-[#5e6673] focus:outline-none focus:border-[#d4a359]';
 
-/** Gestão das clínicas (admin e Operador de TI): adicionar, renomear e ativar/desativar. Não há exclusão. */
+/** Gestão das clínicas (só o admin): adicionar, renomear e ativar/desativar. Não há exclusão. */
 export function ClinicasModal({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const { data: clinicas, isLoading } = useClinicas(true);
@@ -17,6 +17,8 @@ export function ClinicasModal({ onClose }: { onClose: () => void }) {
   const [endereco, setEndereco] = useState('');
   const [editando, setEditando] = useState<{ id: number; nome: string; endereco: string } | null>(null);
   const [erro, setErro] = useState('');
+  // Desativar pede um segundo clique: a clínica some das retiradas, das saídas e dos equipamentos novos.
+  const [desativando, setDesativando] = useState<number | null>(null);
 
   const aoSalvar = () => {
     // Histórico, reservas e equipamentos mostram o nome da clínica.
@@ -47,8 +49,12 @@ export function ClinicasModal({ onClose }: { onClose: () => void }) {
     onSuccess: () => {
       aoSalvar();
       setEditando(null);
+      setDesativando(null);
     },
-    onError: (err: any) => setErro(mensagemDeErro(err, 'Erro ao salvar clínica.')),
+    onError: (err: any) => {
+      setDesativando(null);
+      setErro(mensagemDeErro(err, 'Erro ao salvar clínica.'));
+    },
   });
 
   const livre = () => qc.isMutating({ mutationKey: ['salvar-clinica'] }) === 0;
@@ -160,6 +166,11 @@ export function ClinicasModal({ onClose }: { onClose: () => void }) {
                       {!c.ativa && <span className="ml-2 text-[11px] font-medium text-[#5e6673]">Desativada</span>}
                     </p>
                     {c.endereco && <p className="text-xs text-[#949ba6] truncate">{c.endereco}</p>}
+                    {desativando === c.id && (
+                      <p className="text-xs text-[#f87171] mt-0.5">
+                        Novas retiradas, saídas e equipamentos não poderão usar esta clínica.
+                      </p>
+                    )}
                   </div>
                   <div className="flex gap-2 shrink-0">
                     <button
@@ -172,11 +183,25 @@ export function ClinicasModal({ onClose }: { onClose: () => void }) {
                     >
                       Editar
                     </button>
+                    {!c.sede && desativando === c.id && (
+                      <button
+                        type="button"
+                        onClick={() => setDesativando(null)}
+                        className="px-3 py-1.5 border border-[#2d3748] text-[#949ba6] hover:text-[#f1ede4] text-xs cursor-pointer"
+                      >
+                        Voltar
+                      </button>
+                    )}
                     {!c.sede && (
                       <button
                         type="button"
                         disabled={atualizar.isPending}
                         onClick={() => {
+                          if (c.ativa && desativando !== c.id) {
+                            setErro('');
+                            setDesativando(c.id);
+                            return;
+                          }
                           if (livre()) atualizar.mutate({ id: c.id, dados: { ativa: !c.ativa } });
                         }}
                         className={`px-3 py-1.5 border text-xs font-semibold cursor-pointer disabled:opacity-50 ${
@@ -185,7 +210,7 @@ export function ClinicasModal({ onClose }: { onClose: () => void }) {
                             : 'border-[#34d399]/40 bg-[#34d399]/10 text-[#34d399]'
                         }`}
                       >
-                        {c.ativa ? 'Desativar' : 'Ativar'}
+                        {!c.ativa ? 'Ativar' : desativando === c.id ? 'Confirmar desativação' : 'Desativar'}
                       </button>
                     )}
                   </div>

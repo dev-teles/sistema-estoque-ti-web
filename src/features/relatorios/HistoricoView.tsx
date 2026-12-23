@@ -2,12 +2,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Paginacao } from '../../components/ui/Paginacao';
 import { api, buscarTodasPaginas, mensagemDeErro } from '../../services/api';
-import { formatarData, TIPO_LABEL } from '../../utils/format';
-import {
-  exportarPlanilhaFechamentoMensal,
-  exportarPlanilhaListaCompras,
-  type LinhaConsumoClinica,
-} from '../../utils/relatoriosExcel';
+import { formatarData, hojeLocalIso, TIPO_LABEL } from '../../utils/format';
+import type { LinhaConsumoClinica } from '../../utils/relatoriosExcel';
 import type { Categoria, Movimentacao, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
 import { useClinicas } from '../../hooks/useClinicas';
 import { LinhasCarregando } from '../../components/ui/Carregando';
@@ -39,17 +35,26 @@ interface ItemListaCompras {
 
 const STORAGE_KEY_LISTA = 'estoque_ti_lista_compras_v1';
 
+// O gerador de planilhas só é baixado no primeiro download: deixa a abertura do sistema mais leve.
+const planilhas = () => import('../../utils/relatoriosExcel');
+const ERRO_PLANILHA = 'Não foi possível gerar a planilha. Recarregue a página e tente de novo.';
+
 interface CustomListaState {
   removidosIds: number[];
   quantidadesEditadas: Record<string, number>;
   manuais: ItemListaCompras[];
 }
 
+/** Mês local (AAAA-MM): os ajustes da lista valem só no mês em que foram feitos. */
+const mesAtual = () => hojeLocalIso().slice(0, 7);
+
 function carregarEstadoLista(): CustomListaState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_LISTA);
     if (!raw) return { removidosIds: [], quantidadesEditadas: {}, manuais: [] };
     const parsed = JSON.parse(raw);
+    // Virou o mês: a lista volta a ser a automática (item removido volta, quantidade antiga não sobrepõe a nova).
+    if (parsed.mes !== mesAtual()) return { removidosIds: [], quantidadesEditadas: {}, manuais: [] };
     return {
       removidosIds: Array.isArray(parsed.removidosIds) ? parsed.removidosIds : [],
       quantidadesEditadas: parsed.quantidadesEditadas ?? {},
@@ -62,7 +67,7 @@ function carregarEstadoLista(): CustomListaState {
 
 function salvarEstadoLista(state: CustomListaState) {
   try {
-    localStorage.setItem(STORAGE_KEY_LISTA, JSON.stringify(state));
+    localStorage.setItem(STORAGE_KEY_LISTA, JSON.stringify({ ...state, mes: mesAtual() }));
   } catch {
     // ignore storage errors
   }
@@ -146,6 +151,7 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
       qc.invalidateQueries({ queryKey: ['estoque'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       qc.invalidateQueries({ queryKey: ['catalogo-simples'] });
+      qc.invalidateQueries({ queryKey: ['reservas'] }); // "Saída estornada" nas retiradas finalizadas
       setEstornandoId(null);
       setJustificativaEstorno('');
       setErro('');
@@ -218,7 +224,7 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
       }>('/relatorios/mensal', {
         params: { mes: mesFechamento || undefined },
       });
-      exportarPlanilhaFechamentoMensal(res.data.data);
+      (await planilhas()).exportarPlanilhaFechamentoMensal(res.data.data);
     } catch (err: any) {
       setErro(mensagemDeErro(err, 'Erro ao exportar relatório mensal.'));
     } finally {
@@ -255,7 +261,7 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
       if (ehAdmin) {
         setModalLista(true);
       } else {
-        exportarPlanilhaListaCompras(mapeados, janela);
+        (await planilhas()).exportarPlanilhaListaCompras(mapeados, janela);
       }
     } catch (err: any) {
       setErro(mensagemDeErro(err, 'Erro ao carregar lista de compras.'));
@@ -457,7 +463,7 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
             <option value="saida">Saídas</option>
             <option value="reserva">Reservas</option>
             <option value="cancelamento_reserva">Canceladas</option>
-            <option value="estorno">Ajustes / Estornos</option>
+            <option value="estorno">Estornos</option>
             <option value="ajuste_auditoria">Auditorias</option>
           </select>
 
@@ -928,7 +934,11 @@ export function HistoricoView({ ehAdmin = false }: { ehAdmin?: boolean }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => exportarPlanilhaListaCompras(itensListaFinal, janelaDias)}
+                  onClick={() => {
+                    planilhas()
+                      .then((m) => m.exportarPlanilhaListaCompras(itensListaFinal, janelaDias))
+                      .catch(() => window.alert(ERRO_PLANILHA));
+                  }}
                   className="px-5 py-2 bg-[#d4a359] hover:bg-[#e0b26b] text-[#090b0f] font-semibold text-xs cursor-pointer transition-colors"
                 >
                   ⬇ Baixar Planilha (.xlsx)

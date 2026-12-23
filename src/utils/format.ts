@@ -20,7 +20,7 @@ export const TIPO_LABEL: Record<string, { texto: string; cor: string; dot: strin
     dot: 'bg-[#5e6673]',
   },
   estorno: {
-    texto: 'Ajuste',
+    texto: 'Estorno',
     cor: 'border-[#e5a93c]/40 bg-[#e5a93c]/10 text-[#e5a93c]',
     dot: 'bg-[#e5a93c]',
   },

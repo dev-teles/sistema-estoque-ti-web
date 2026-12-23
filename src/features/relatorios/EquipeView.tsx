@@ -169,8 +169,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
           </h2>
 
           <div>
-            <label className="block text-xs text-[#949ba6] mb-1">Nome completo</label>
-            <input
+            <label htmlFor="novo-nome" className="block text-xs text-[#949ba6] mb-1">Nome completo</label>
+            <input id="novo-nome"
               type="text"
               required
               placeholder="Ex: Lucas Martins"
@@ -181,8 +181,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
           </div>
 
           <div>
-            <label className="block text-xs text-[#949ba6] mb-1">E-mail</label>
-            <input
+            <label htmlFor="novo-email" className="block text-xs text-[#949ba6] mb-1">E-mail</label>
+            <input id="novo-email"
               type="email"
               required
               placeholder="usuario@gruporiomais.com.br"
@@ -193,8 +193,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
           </div>
 
           <div>
-            <label className="block text-xs text-[#949ba6] mb-1">Senha (mín. 8 caracteres)</label>
-            <input
+            <label htmlFor="novo-senha" className="block text-xs text-[#949ba6] mb-1">Senha (mín. 8 caracteres)</label>
+            <input id="novo-senha"
               type="password"
               required
               minLength={8}
@@ -207,8 +207,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
           </div>
 
           <div>
-            <label className="block text-xs text-[#949ba6] mb-1">Confirmar senha</label>
-            <input
+            <label htmlFor="novo-confirmacao" className="block text-xs text-[#949ba6] mb-1">Confirmar senha</label>
+            <input id="novo-confirmacao"
               type="password"
               required
               autoComplete="new-password"
@@ -220,8 +220,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
           </div>
 
           <div>
-            <label className="block text-xs text-[#949ba6] mb-1">Perfil de Acesso</label>
-            <select
+            <label htmlFor="novo-perfil" className="block text-xs text-[#949ba6] mb-1">Perfil de Acesso</label>
+            <select id="novo-perfil"
               value={role}
               onChange={(e) => setRole(e.target.value as Role)}
               className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
@@ -440,8 +440,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
             </div>
 
             <div>
-              <label className="block text-xs text-[#949ba6] mb-1">Nome completo</label>
-              <input
+              <label htmlFor="edit-nome" className="block text-xs text-[#949ba6] mb-1">Nome completo</label>
+              <input id="edit-nome"
                 type="text"
                 required
                 value={editName}
@@ -451,8 +451,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
             </div>
 
             <div>
-              <label className="block text-xs text-[#949ba6] mb-1">E-mail</label>
-              <input
+              <label htmlFor="edit-email" className="block text-xs text-[#949ba6] mb-1">E-mail</label>
+              <input id="edit-email"
                 type="email"
                 required
                 value={editEmail}
@@ -462,8 +462,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
             </div>
 
             <div>
-              <label className="block text-xs text-[#949ba6] mb-1">Perfil de Acesso</label>
-              <select
+              <label htmlFor="edit-perfil" className="block text-xs text-[#949ba6] mb-1">Perfil de Acesso</label>
+              <select id="edit-perfil"
                 value={editRole}
                 disabled={usuarioEditando.id === currentUserId}
                 onChange={(e) => setEditRole(e.target.value as Role)}
@@ -480,10 +480,10 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
             </div>
 
             <div>
-              <label className="block text-xs text-[#949ba6] mb-1">
+              <label htmlFor="edit-senha" className="block text-xs text-[#949ba6] mb-1">
                 Nova senha <span className="text-[#5e6673]">(opcional — deixe em branco para manter a atual)</span>
               </label>
-              <input
+              <input id="edit-senha"
                 type="password"
                 minLength={8}
                 autoComplete="new-password"
@@ -495,8 +495,8 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
             </div>
 
             <div>
-              <label className="block text-xs text-[#949ba6] mb-1">Confirmar nova senha</label>
-              <input
+              <label htmlFor="edit-confirmacao" className="block text-xs text-[#949ba6] mb-1">Confirmar nova senha</label>
+              <input id="edit-confirmacao"
                 type="password"
                 required={editPassword !== ''}
                 autoComplete="new-password"

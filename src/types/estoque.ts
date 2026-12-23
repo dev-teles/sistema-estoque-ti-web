@@ -94,6 +94,8 @@ export interface Reserva {
   clinica?: ClinicaResumo;
   quantidade: number;
   status: 'reservado' | 'entregue' | 'cancelado';
+  /** Entregue cuja saída foi estornada depois (só na listagem). */
+  saida_estornada?: boolean;
   observacao?: string | null;
   criado_por?: { id: number; name: string };
   finalizada_por?: { id: number; name: string } | null;

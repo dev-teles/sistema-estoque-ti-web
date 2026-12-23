@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, buscarTodasPaginas, mensagemDeErro } from '../../services/api';
 import { useClinicas } from '../../hooks/useClinicas';
+import { useAuth } from '../../hooks/useAuth';
 import { SeletorClinica } from '../clinicas/SeletorClinica';
 import { listarSetores, registrarSetor } from '../../utils/alocacao';
 import { hojeLocalIso } from '../../utils/format';
-import { baixarPlanilhaXlsx } from '../../utils/relatoriosExcel';
 import { ImportarPlanilhaModal } from './ImportarPlanilhaModal';
 import type {
   Equipamento,
@@ -77,6 +77,7 @@ const textoPessoa = (eq: Equipamento) => {
 
 export function EquipamentosView() {
   const qc = useQueryClient();
+  const ehAdmin = useAuth().user?.role === 'admin';
   const [search, setSearch] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
   const [filtroSetor, setFiltroSetor] = useState('');
@@ -201,7 +202,7 @@ export function EquipamentosView() {
     onError: () => qc.invalidateQueries({ queryKey: ['equipamentos'] }),
   });
 
-  const exportarExcel = () => {
+  const exportarExcel = async () => {
     const hoje = hojeLocalIso();
     const totalCols = 9;
     const rows: any[][] = [
@@ -279,6 +280,14 @@ export function EquipamentosView() {
       ]);
     });
 
+    // O gerador de planilhas só é baixado no primeiro download.
+    let baixarPlanilhaXlsx;
+    try {
+      ({ baixarPlanilhaXlsx } = await import('../../utils/relatoriosExcel'));
+    } catch {
+      window.alert('Não foi possível gerar a planilha. Recarregue a página e tente de novo.');
+      return;
+    }
     baixarPlanilhaXlsx(`equipamentos_${hoje}.xlsx`, {
       sheetName: 'Equipamentos',
       colWidths: [15, 32, 15, 24, 24, 22, 30, 18, 32],
@@ -555,16 +564,19 @@ export function EquipamentosView() {
                       >
                         Editar / Transferir
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          removerEquipamento.reset();
-                          setExcluindo(eq);
-                        }}
-                        className="px-2.5 py-1 border border-[#2d3748] bg-[#090b0f] hover:border-[#f87171] hover:text-[#f87171] text-xs text-[#949ba6] transition-colors cursor-pointer"
-                      >
-                        Excluir
-                      </button>
+                      {/* Excluir apaga de vez: só o Admin (a API recusa o Operador de TI). */}
+                      {ehAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            removerEquipamento.reset();
+                            setExcluindo(eq);
+                          }}
+                          className="px-2.5 py-1 border border-[#2d3748] bg-[#090b0f] hover:border-[#f87171] hover:text-[#f87171] text-xs text-[#949ba6] transition-colors cursor-pointer"
+                        >
+                          Excluir
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

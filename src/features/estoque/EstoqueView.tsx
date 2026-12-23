@@ -7,12 +7,14 @@ import { formatarVinculo, listarSetores, registrarSetor } from '../../utils/aloc
 import { ClinicasModal } from '../clinicas/ClinicasModal';
 import { SeletorClinica } from '../clinicas/SeletorClinica';
 import { useAceitaSetor } from '../../hooks/useClinicas';
+import { useAuth } from '../../hooks/useAuth';
 import type { Categoria, ItemCatalogo, PaginatedResponse, UnidadeEstoque } from '../../types/estoque';
 import { LinhasCarregando, ListaCarregando } from '../../components/ui/Carregando';
 import { Aviso } from '../../components/ui/Aviso';
 
 export function EstoqueView() {
   const qc = useQueryClient();
+  const ehAdmin = useAuth().user?.role === 'admin';
   const [search, setSearch] = useState('');
   const [categoriaId, setCategoriaId] = useState('');
   const [status, setStatus] = useState('');
@@ -268,13 +270,16 @@ export function EstoqueView() {
         <h1 className="text-3xl font-bold text-[#f1ede4]">Estoque e Itens</h1>
 
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setModalClinicas(true)}
-            className="px-4 py-2 border border-[#2d3748] hover:border-[#d4a359] text-[#949ba6] hover:text-[#d4a359] text-xs cursor-pointer transition-colors"
-          >
-            Clínicas
-          </button>
+          {/* Cadastro de clínicas é só do Admin (a API recusa o Operador de TI). */}
+          {ehAdmin && (
+            <button
+              type="button"
+              onClick={() => setModalClinicas(true)}
+              className="px-4 py-2 border border-[#2d3748] hover:border-[#d4a359] text-[#949ba6] hover:text-[#d4a359] text-xs cursor-pointer transition-colors"
+            >
+              Clínicas
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

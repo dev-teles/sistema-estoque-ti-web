@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, mensagemDeErro } from '../../services/api';
 import type { Usuario } from '../../types/estoque';
 import type { Aba } from '../../types/navigation';
@@ -61,6 +61,32 @@ export function Header({
     { id: 'equipe', label: 'Equipe de TI', visivel: ehAdmin },
   ];
 
+  // No celular as abas rolam de lado: a borda esmaece do lado em que há mais abas escondidas.
+  const navRef = useRef<HTMLElement>(null);
+  const [escondidas, setEscondidas] = useState({ esquerda: false, direita: false });
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const medir = () =>
+      setEscondidas({
+        esquerda: nav.scrollLeft > 4,
+        direita: nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4,
+      });
+    medir();
+    document.fonts?.ready.then(medir); // a largura das abas só fica certa depois que a fonte carrega
+    nav.addEventListener('scroll', medir, { passive: true });
+    window.addEventListener('resize', medir);
+    return () => {
+      nav.removeEventListener('scroll', medir);
+      window.removeEventListener('resize', medir);
+    };
+  }, []);
+  const esmaecer = escondidas.esquerda || escondidas.direita
+    ? `linear-gradient(to right, ${escondidas.esquerda ? 'transparent, black 28px' : 'black'}, ${
+        escondidas.direita ? 'black calc(100% - 28px), transparent' : 'black'
+      })`
+    : undefined;
+
   return (
     <>
       <header className="sticky top-0 z-30 bg-[#090b0f]/95 backdrop-blur-md border-b border-[#1f2633]">
@@ -77,7 +103,10 @@ export function Header({
             />
           </button>
 
-          <nav className="order-last lg:order-none w-full lg:w-auto flex items-center lg:h-full overflow-x-auto no-scrollbar xl:shrink-0 border-t lg:border-t-0 lg:border-x border-[#1f2633]/60 lg:px-1 xl:px-4">
+          <nav
+            ref={navRef}
+            style={{ maskImage: esmaecer, WebkitMaskImage: esmaecer }}
+            className="order-last lg:order-none w-full lg:w-auto flex items-center lg:h-full overflow-x-auto no-scrollbar xl:shrink-0 border-t lg:border-t-0 lg:border-x border-[#1f2633]/60 lg:px-1 xl:px-4">
             {abas
               .filter((a) => a.visivel)
               .map((item) => {
@@ -151,8 +180,8 @@ export function Header({
             </h3>
 
             <div>
-              <label className="block text-xs text-[#949ba6] mb-1">Senha atual</label>
-              <input
+              <label htmlFor="senha-atual" className="block text-xs text-[#949ba6] mb-1">Senha atual</label>
+              <input id="senha-atual"
                 type="password"
                 required
                 autoComplete="current-password"
@@ -163,8 +192,8 @@ export function Header({
             </div>
 
             <div>
-              <label className="block text-xs text-[#949ba6] mb-1">Nova senha (mín. 8 caracteres)</label>
-              <input
+              <label htmlFor="senha-nova" className="block text-xs text-[#949ba6] mb-1">Nova senha (mín. 8 caracteres)</label>
+              <input id="senha-nova"
                 type="password"
                 required
                 minLength={8}
@@ -176,8 +205,8 @@ export function Header({
             </div>
 
             <div>
-              <label className="block text-xs text-[#949ba6] mb-1">Confirmar nova senha</label>
-              <input
+              <label htmlFor="senha-confirmacao" className="block text-xs text-[#949ba6] mb-1">Confirmar nova senha</label>
+              <input id="senha-confirmacao"
                 type="password"
                 required
                 autoComplete="new-password"
