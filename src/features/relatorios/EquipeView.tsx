@@ -23,6 +23,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
   const [editEmail, setEditEmail] = useState('');
   const [editRole, setEditRole] = useState<Role>('operador');
   const [editPassword, setEditPassword] = useState('');
+  const [editConfirmacao, setEditConfirmacao] = useState('');
   const [erroEdicao, setErroEdicao] = useState('');
 
   // Modal de Confirmação Ativo / Inativo
@@ -94,6 +95,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
       qc.invalidateQueries({ queryKey: ['usuarios'] });
       setUsuarioEditando(null);
       setEditPassword('');
+      setEditConfirmacao('');
       setErroEdicao('');
       setMsgReset({ id, texto: 'Dados salvos.', ok: true });
     },
@@ -130,6 +132,7 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
     setEditEmail(u.email);
     setEditRole(u.role);
     setEditPassword('');
+    setEditConfirmacao('');
     setErroEdicao('');
     setMsgReset(null);
   };
@@ -410,6 +413,11 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              // Os dois em branco mantêm a senha atual
+              if (editPassword !== editConfirmacao) {
+                setErroEdicao('A confirmação não é igual à nova senha.');
+                return;
+              }
               salvarEdicaoUsuario.mutate();
             }}
             className="bg-[#0e1218] max-w-md w-full p-6 border border-[#2d3748] space-y-4"
@@ -475,9 +483,23 @@ export function EquipeView({ currentUserId }: { currentUserId?: number }) {
               <input
                 type="password"
                 minLength={8}
+                autoComplete="new-password"
                 placeholder="Mínimo de 8 caracteres"
                 value={editPassword}
                 onChange={(e) => setEditPassword(e.target.value)}
+                className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#949ba6] mb-1">Confirmar nova senha</label>
+              <input
+                type="password"
+                required={editPassword !== ''}
+                autoComplete="new-password"
+                placeholder="Repita a nova senha"
+                value={editConfirmacao}
+                onChange={(e) => setEditConfirmacao(e.target.value)}
                 className="w-full border border-[#2d3748] bg-[#090b0f] px-3 py-2 text-sm text-[#f1ede4] focus:outline-none focus:border-[#d4a359]"
               />
             </div>
